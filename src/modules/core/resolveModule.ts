@@ -71,6 +71,14 @@ export function takeConstructPermit(ModuleClass: object): boolean {
   return true;
 }
 
+/**
+ * True while the constructor of this very module runs, including methods it calls (like initializeRoutes from the APIModule constructor).
+ * The innermost class on the stack is the one being built, any other module is done.
+ */
+export function isConstructing(module: object): boolean {
+  return stack.length > 0 && stack[stack.length - 1] === module.constructor;
+}
+
 function inSession<R>(run: (current: Session) => R): R {
   // a nested call (from a constructor or a helper it calls) belongs to the running session
   if (session) return run(session);

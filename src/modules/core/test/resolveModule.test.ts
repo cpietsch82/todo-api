@@ -52,6 +52,27 @@ class Parent extends BaseModule {
   }
 }
 
+class SetupInMethod extends BaseModule {
+  leaf!: Leaf;
+
+  constructor() {
+    super("setup-in-method", "setup in method");
+    this.setup();
+  }
+
+  private setup() {
+    this.leaf = this.dependsOn(Leaf);
+  }
+}
+
+// calls a method of another module that resolves a dependency of its own: that would be a hidden dependency
+class CallsParentMethod extends BaseModule {
+  constructor() {
+    super("calls-parent-method", "calls parent method");
+    this.dependsOn(Parent).leafFromMethod();
+  }
+}
+
 class Broken extends BaseModule {
   constructor() {
     super("broken", "broken");
@@ -282,9 +303,18 @@ describe("resolveModule", () => {
     expect(countedConstructions).toBe(1);
   });
 
-  it("should give a method the cached instance", () => {
+  it("should refuse dependsOn outside of the constructor", () => {
     const parent = resolveModule(Parent);
-    expect(parent.leafFromMethod()).toBe(parent.leaf);
+    expect(() => parent.leafFromMethod()).toThrow("Parent.dependsOn(Leaf) may only be called while Parent is constructed");
+  });
+
+  it("should allow dependsOn in a method the constructor calls", () => {
+    // like initializeRoutes, which the APIModule constructor calls
+    expect(resolveModule(SetupInMethod).leaf).toBe(resolveModule(Leaf));
+  });
+
+  it("should refuse dependsOn of another module while a constructor runs", () => {
+    expect(() => resolveModule(CallsParentMethod)).toThrow("Parent.dependsOn(Leaf) may only be called while Parent is constructed");
   });
 
   it("should keep instances of earlier sessions after a failed session", () => {

@@ -36,12 +36,16 @@ function assertOpen(res: Response) {
 export class TodoAPI extends APIModule {
   private todoService: TodoService;
   private todoCommentService: TodoCommentService;
+  private todoListService: TodoListService;
+  private commentEvents: CommentEventsService;
 
   constructor() {
     super("todo.api", "API Module for Todo CRUD operations", "/todos");
 
     this.todoService = this.dependsOn(TodoService);
     this.todoCommentService = this.dependsOn(TodoCommentService);
+    this.todoListService = this.dependsOn(TodoListService);
+    this.commentEvents = this.dependsOn(CommentEventsService);
   }
 
   protected initializeRoutes(): void {
@@ -139,7 +143,7 @@ export class TodoAPI extends APIModule {
         res.end();
       },
     };
-    const unsubscribe = this.dependsOn(CommentEventsService).subscribe(req.params.todoId as string, stream);
+    const unsubscribe = this.commentEvents.subscribe(req.params.todoId as string, stream);
     // the response closes with the connection, the request already closes once its body is read
     res.on("close", unsubscribe);
   }
@@ -184,14 +188,13 @@ export class TodoAPI extends APIModule {
    * @throws HttpError 404 for an unknown list, 403 below editor, 409 for a full list
    */
   private async ensureCanAddToList(listId: string, user: AccessingUser): Promise<void> {
-    const todoListService = this.dependsOn(TodoListService);
-    const list = await todoListService.getListById(listId);
+    const list = await this.todoListService.getListById(listId);
     if (!list) throw HttpError.notFound("List not found");
 
-    if (!hasListRole(await todoListService.getListRole(list, user), "editor")) {
+    if (!hasListRole(await this.todoListService.getListRole(list, user), "editor")) {
       throw HttpError.forbidden("List role editor required to add a todo");
     }
-    if ((await todoListService.countTodosInList(listId)) >= MAX_TODOS_PER_LIST) throw HttpError.conflict("List is full");
+    if ((await this.todoListService.countTodosInList(listId)) >= MAX_TODOS_PER_LIST) throw HttpError.conflict("List is full");
   }
 
   /**
