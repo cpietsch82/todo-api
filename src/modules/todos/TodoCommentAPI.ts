@@ -29,7 +29,6 @@ import {
   requireTodoCommentOwnership,
   requireTodoCommentReadAccess,
 } from "@/middleware/permissions";
-import { resolveModule } from "@modules/core/resolveModule";
 
 export class TodoCommentAPI extends APIModule {
   private static instance: TodoCommentAPI;
@@ -38,7 +37,7 @@ export class TodoCommentAPI extends APIModule {
   constructor() {
     super("todoComment.api", "API Module for Todo Comment management", "/todo-comments");
 
-    this.todoCommentService = resolveModule(TodoCommentService);
+    this.todoCommentService = this.dependsOn(TodoCommentService);
 
     if (!TodoCommentAPI.instance) {
       TodoCommentAPI.instance = this;
@@ -47,7 +46,7 @@ export class TodoCommentAPI extends APIModule {
   }
 
   protected initializeRoutes(): void {
-    const requireCommentOwner = requireTodoCommentOwnership(resolveModule(TodoCommentService));
+    const requireCommentOwner = requireTodoCommentOwnership(this.dependsOn(TodoCommentService));
     // a comment can be written on every todo the user may see, not only on own ones: that makes a discussion
     const requireAccessToCommentedTodo = requireTodoAccess((req) => req.body?.commentRecord?.todoId);
 

@@ -1,5 +1,4 @@
 import { BaseModule } from "../core/BaseModule";
-import { resolveModule } from "@modules/core/resolveModule";
 import { TodoService, type AccessingUser } from "./TodoService";
 import type { CommentRemoval, DiscussionComment } from "./TodoCommentService";
 
@@ -46,7 +45,7 @@ export class CommentEventsService extends BaseModule {
 
   constructor() {
     super("comment.events.service", "Live distribution of comment events");
-    this.todoService = resolveModule(TodoService);
+    this.todoService = this.dependsOn(TodoService);
 
     if (!CommentEventsService.instance) {
       CommentEventsService.instance = this;

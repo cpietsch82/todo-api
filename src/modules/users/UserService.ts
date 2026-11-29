@@ -7,7 +7,6 @@ import { todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
 import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { withRetryOnDeadlock } from "@/utils/dbErrors";
 import { TodoCommentService } from "@/modules/todos/TodoCommentService";
-import { resolveModule } from "@modules/core/resolveModule";
 
 export class UserService extends BaseModule {
   public static instance: UserService;
@@ -16,8 +15,8 @@ export class UserService extends BaseModule {
 
   constructor() {
     super("user.service", "Business logic for User management");
-    this.todoListService = resolveModule(TodoListService);
-    this.todoCommentService = resolveModule(TodoCommentService);
+    this.todoListService = this.dependsOn(TodoListService);
+    this.todoCommentService = this.dependsOn(TodoCommentService);
 
     if (!UserService.instance) {
       UserService.instance = this;

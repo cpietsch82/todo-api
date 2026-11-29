@@ -8,7 +8,6 @@ import { type CommentCursor, encodeCommentCursor } from "./commentCursor";
 import { hasPermission } from "@/modules/authorization/permissions";
 import type { AccessingUser } from "./TodoService";
 import { TodoListService, type DbTransaction } from "@/modules/todo-lists/TodoListService";
-import { resolveModule } from "@modules/core/resolveModule";
 import { getPgConstraintName, isForeignKeyViolation, withRetryOnDeadlock } from "@/utils/dbErrors";
 import { todoListMembers, todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
 import { extractMentionIds } from "./commentMentions";
@@ -111,8 +110,8 @@ export class TodoCommentService extends BaseModule {
 
   constructor() {
     super("todoComment.service", "Business logic for Todo Comment management");
-    this.todoListService = resolveModule(TodoListService);
-    this.commentEvents = resolveModule(CommentEventsService);
+    this.todoListService = this.dependsOn(TodoListService);
+    this.commentEvents = this.dependsOn(CommentEventsService);
 
     if (!TodoCommentService.instance) {
       TodoCommentService.instance = this;

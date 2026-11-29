@@ -26,7 +26,6 @@ import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { hasListRole } from "@/modules/todo-lists/listRoles";
 import { MAX_TODOS_PER_LIST } from "@/modules/todo-lists/limits";
 import type { AccessingUser } from "./TodoService";
-import { resolveModule } from "@modules/core/resolveModule";
 import { CommentEventsService, type CommentStream } from "./CommentEventsService";
 
 /** writes to a destroyed response neither throw nor end it, so the distributor must be told to drop the stream */
@@ -42,8 +41,8 @@ export class TodoAPI extends APIModule {
   constructor() {
     super("todo.api", "API Module for Todo CRUD operations", "/todos");
 
-    this.todoService = resolveModule(TodoService);
-    this.todoCommentService = resolveModule(TodoCommentService);
+    this.todoService = this.dependsOn(TodoService);
+    this.todoCommentService = this.dependsOn(TodoCommentService);
 
     if (!TodoAPI.instance) {
       TodoAPI.instance = this;
@@ -146,7 +145,7 @@ export class TodoAPI extends APIModule {
         res.end();
       },
     };
-    const unsubscribe = resolveModule(CommentEventsService).subscribe(req.params.todoId as string, stream);
+    const unsubscribe = this.dependsOn(CommentEventsService).subscribe(req.params.todoId as string, stream);
     // the response closes with the connection, the request already closes once its body is read
     res.on("close", unsubscribe);
   }
@@ -191,7 +190,7 @@ export class TodoAPI extends APIModule {
    * @throws HttpError 404 for an unknown list, 403 below editor, 409 for a full list
    */
   private async ensureCanAddToList(listId: string, user: AccessingUser): Promise<void> {
-    const todoListService = resolveModule(TodoListService);
+    const todoListService = this.dependsOn(TodoListService);
     const list = await todoListService.getListById(listId);
     if (!list) throw HttpError.notFound("List not found");
 
