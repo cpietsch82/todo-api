@@ -58,11 +58,17 @@ export function resolveModules(classes: ModuleClass[]): BaseModule[] {
   });
 }
 
+/** the one class the resolver is about to create with new, taken by the BaseModule constructor */
+let constructPermit: ModuleClass | null = null;
+
 /**
- * True while the constructor of exactly this class runs because it is being resolved, see the check in BaseModule.
+ * True exactly once per creation by the resolver, see the check in BaseModule.
+ * A permit instead of a look at the stack, so even new X() inside the constructor of X is refused.
  */
-export function isBeingResolved(ModuleClass: object): boolean {
-  return stack.length > 0 && stack[stack.length - 1] === ModuleClass;
+export function takeConstructPermit(ModuleClass: object): boolean {
+  if (constructPermit === null || constructPermit !== ModuleClass) return false;
+  constructPermit = null;
+  return true;
 }
 
 function inSession<R>(run: (current: Session) => R): R {
@@ -99,12 +105,15 @@ function resolveInSession<T extends BaseModule>(ModuleClass: ModuleClass<T>): T 
   }
 
   stack.push(ModuleClass);
+  constructPermit = ModuleClass;
   try {
     const module = new ModuleClass();
     cache.set(ModuleClass, module);
     session!.built.push(ModuleClass);
     return module;
   } finally {
+    // a constructor that throws before super() leaves its permit behind, it must not let a later new through
+    constructPermit = null;
     stack.pop();
   }
 }

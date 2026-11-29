@@ -205,6 +205,19 @@ class HelperCycleB extends BaseModule {
   }
 }
 
+let selfNewTried = false;
+
+// builds a second instance of itself with new while its own constructor runs
+class SelfNew extends BaseModule {
+  constructor() {
+    super("self-new", "self new");
+    if (!selfNewTried) {
+      selfNewTried = true;
+      new SelfNew();
+    }
+  }
+}
+
 describe("resolveModule", () => {
   it("should name the chain of a cycle", () => {
     expect(() => resolveModule(CycleA)).toThrow("Dependency cycle: CycleB → CycleC → CycleB");
@@ -308,6 +321,10 @@ describe("resolveModule", () => {
 
   it("should refuse new outside of resolveModule", () => {
     expect(() => new Leaf()).toThrow("Leaf must be created via this.dependsOn(Leaf) or resolveModule(Leaf)");
+  });
+
+  it("should refuse new of a module inside its own constructor", () => {
+    expect(() => resolveModule(SelfNew)).toThrow("SelfNew must be created via this.dependsOn(SelfNew) or resolveModule(SelfNew)");
   });
 
   it("should return the modules of a session in the order of the roots", () => {

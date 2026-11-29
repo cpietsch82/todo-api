@@ -1,5 +1,5 @@
 import { logger } from "@/utils/logger";
-import { isBeingResolved, resolveModule, type ModuleClass } from "@modules/core/resolveModule";
+import { resolveModule, takeConstructPermit, type ModuleClass } from "@modules/core/resolveModule";
 
 export abstract class BaseModule {
   private readonly moduleId;
@@ -8,7 +8,7 @@ export abstract class BaseModule {
 
   constructor(moduleId: string, description: string) {
     // the one instance lives in the cache of resolveModule, a module built with new would be a second one
-    if (!isBeingResolved(new.target)) {
+    if (!takeConstructPermit(new.target)) {
       const name = new.target.name;
       throw new Error(`${name} must be created via this.dependsOn(${name}) or resolveModule(${name})`);
     }

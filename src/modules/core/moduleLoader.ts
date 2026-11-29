@@ -3,6 +3,10 @@ import { readdirSync } from "node:fs";
 import { BaseModule } from "@modules/core/BaseModule";
 import { resolveModules, type ModuleClass } from "@modules/core/resolveModule";
 import { logger } from "@/utils/logger";
+import { APIModule } from "@modules/core/APIModule";
+import { StorageModule } from "@modules/core/StorageModule";
+
+const ABSTRACT_BASES = new Set<unknown>([APIModule, StorageModule]);
 
 /**
  * Finds all files named *API.ts or *Service.ts (or *.js once compiled) below the modules directory, as absolute, sorted paths.
@@ -17,13 +21,13 @@ export function findModuleFiles(modulesDir = path.join(__dirname, "..")): string
 
 /**
  * Creates every exported module class exactly once, all in one session, so the start fails with every dependency cycle at once.
- * Only classes with a constructor without parameters count: that leaves out the abstract bases (BaseModule, APIModule, StorageModule).
+ * The abstract bases are left out by name: Function.length cannot tell them apart, a module with an optional parameter has length 1 as well.
  */
 export function loadModules(moduleExports: Record<string, unknown>[]): BaseModule[] {
   const classes = new Set<ModuleClass>();
   for (const exported of moduleExports) {
     for (const value of Object.values(exported)) {
-      if (typeof value === "function" && value.prototype instanceof BaseModule && value.length === 0) classes.add(value as ModuleClass);
+      if (typeof value === "function" && value.prototype instanceof BaseModule && !ABSTRACT_BASES.has(value)) classes.add(value as ModuleClass);
     }
   }
 

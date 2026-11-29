@@ -53,6 +53,16 @@ class OtherCycleB extends BaseModule {
   }
 }
 
+// a concrete module whose constructor has an optional parameter, so Function.length is 1
+class OptionalParamModule extends BaseModule {
+  label: string;
+
+  constructor(label?: string) {
+    super("optional-param", "optional param");
+    this.label = label ?? "default";
+  }
+}
+
 describe("moduleLoader", () => {
   let server: Server;
   const declared = scanSource();
@@ -79,6 +89,11 @@ describe("moduleLoader", () => {
 
   it("should ignore exports that are no module classes", () => {
     expect(loadModules([{ answer: 42, fn: () => 1, APIModule, BaseModule, StorageModule }])).toEqual([]);
+  });
+
+  it("should load a module whose constructor has an optional parameter", () => {
+    const [module] = loadModules([{ OptionalParamModule }]);
+    expect(module).toBeInstanceOf(OptionalParamModule);
   });
 
   it("should report every cycle of the start session", () => {
