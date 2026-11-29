@@ -47,7 +47,6 @@ export const REFRESH_TOKEN_REUSE_GRACE_MS = 10_000;
 export const USED_REFRESH_TOKEN_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 class TokenService extends BaseModule {
-  public static instance: TokenService;
   protected userService: UserService;
   protected authorizationService: AuthorizationService;
 
@@ -56,12 +55,6 @@ class TokenService extends BaseModule {
 
     this.userService = this.dependsOn(UserService);
     this.authorizationService = this.dependsOn(AuthorizationService);
-
-    if (!TokenService.instance) {
-      TokenService.instance = this;
-    }
-
-    return TokenService.instance;
   }
 
   // ---------------------------------------------------------------------------

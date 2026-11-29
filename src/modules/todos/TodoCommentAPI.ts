@@ -31,18 +31,12 @@ import {
 } from "@/middleware/permissions";
 
 export class TodoCommentAPI extends APIModule {
-  private static instance: TodoCommentAPI;
   private todoCommentService: TodoCommentService;
 
   constructor() {
     super("todoComment.api", "API Module for Todo Comment management", "/todo-comments");
 
     this.todoCommentService = this.dependsOn(TodoCommentService);
-
-    if (!TodoCommentAPI.instance) {
-      TodoCommentAPI.instance = this;
-    }
-    return TodoCommentAPI.instance;
   }
 
   protected initializeRoutes(): void {

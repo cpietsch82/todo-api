@@ -42,15 +42,8 @@ const isOpen = () => gt(todoListInvitations.expiresAt, new Date());
  * invitations are filtered out and deleted when they are touched, no clean-up job is needed.
  */
 export class TodoListInvitationService extends BaseModule {
-  public static instance: TodoListInvitationService;
-
   constructor() {
     super("todo-list-invitation.service", "Invitations to todo lists");
-
-    if (!TodoListInvitationService.instance) {
-      TodoListInvitationService.instance = this;
-    }
-    return TodoListInvitationService.instance;
   }
 
   /**

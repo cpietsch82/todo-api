@@ -34,7 +34,6 @@ function assertOpen(res: Response) {
 }
 
 export class TodoAPI extends APIModule {
-  private static instance: TodoAPI;
   private todoService: TodoService;
   private todoCommentService: TodoCommentService;
 
@@ -43,11 +42,6 @@ export class TodoAPI extends APIModule {
 
     this.todoService = this.dependsOn(TodoService);
     this.todoCommentService = this.dependsOn(TodoCommentService);
-
-    if (!TodoAPI.instance) {
-      TodoAPI.instance = this;
-    }
-    return TodoAPI.instance;
   }
 
   protected initializeRoutes(): void {

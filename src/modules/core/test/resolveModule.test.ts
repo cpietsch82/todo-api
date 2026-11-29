@@ -306,6 +306,10 @@ describe("resolveModule", () => {
     expect(() => resolveModules([Leaf, Broken])).toThrow("boom");
   });
 
+  it("should refuse new outside of resolveModule", () => {
+    expect(() => new Leaf()).toThrow("Leaf must be created via this.dependsOn(Leaf) or resolveModule(Leaf)");
+  });
+
   it("should return the modules of a session in the order of the roots", () => {
     const [parent, leaf] = resolveModules([Parent, Leaf]);
     expect(parent).toBeInstanceOf(Parent);

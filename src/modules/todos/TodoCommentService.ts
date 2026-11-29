@@ -104,7 +104,6 @@ interface PageParams {
 }
 
 export class TodoCommentService extends BaseModule {
-  public static instance: TodoCommentService;
   protected todoListService: TodoListService;
   protected commentEvents: CommentEventsService;
 
@@ -112,11 +111,6 @@ export class TodoCommentService extends BaseModule {
     super("todoComment.service", "Business logic for Todo Comment management");
     this.todoListService = this.dependsOn(TodoListService);
     this.commentEvents = this.dependsOn(CommentEventsService);
-
-    if (!TodoCommentService.instance) {
-      TodoCommentService.instance = this;
-    }
-    return TodoCommentService.instance;
   }
 
   async getAllTodoComments(): Promise<TodoComment[]> {

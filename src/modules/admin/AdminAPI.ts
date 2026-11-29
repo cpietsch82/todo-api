@@ -55,7 +55,6 @@ function toResponse(deployment: Deployment, { withOutput }: { withOutput: boolea
 }
 
 export class AdminAPI extends APIModule {
-  public static instance: AdminAPI;
   protected adminService: AdminService;
   protected deploymentService: DeploymentService;
   protected containerService: ContainerService;
@@ -68,11 +67,6 @@ export class AdminAPI extends APIModule {
     this.deploymentService = this.dependsOn(DeploymentService);
     this.containerService = this.dependsOn(ContainerService);
     this.versionService = this.dependsOn(VersionService);
-
-    if (!AdminAPI.instance) {
-      AdminAPI.instance = this;
-    }
-    return AdminAPI.instance;
   }
 
   protected initializeRoutes(): void {

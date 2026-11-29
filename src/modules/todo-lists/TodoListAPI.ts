@@ -36,7 +36,6 @@ import {
  * access token are only the coarse gate.
  */
 export class TodoListAPI extends APIModule {
-  private static instance: TodoListAPI;
   private todoListService: TodoListService;
   private memberService: TodoListMemberService;
   private invitationService: TodoListInvitationService;
@@ -47,11 +46,6 @@ export class TodoListAPI extends APIModule {
     this.todoListService = this.dependsOn(TodoListService);
     this.memberService = this.dependsOn(TodoListMemberService);
     this.invitationService = this.dependsOn(TodoListInvitationService);
-
-    if (!TodoListAPI.instance) {
-      TodoListAPI.instance = this;
-    }
-    return TodoListAPI.instance;
   }
 
   protected initializeRoutes(): void {

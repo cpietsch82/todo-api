@@ -13,7 +13,6 @@ import {
 } from "@/middleware/rateLimit";
 
 export class AuthenticationAPI extends APIModule {
-  public static instance: AuthenticationAPI;
   protected authenticationService: AuthenticationService;
   protected tokenService: TokenService;
 
@@ -22,10 +21,6 @@ export class AuthenticationAPI extends APIModule {
 
     this.authenticationService = this.dependsOn(AuthenticationService);
     this.tokenService = this.dependsOn(TokenService);
-
-    if (!AuthenticationAPI.instance) AuthenticationAPI.instance = this;
-
-    return AuthenticationAPI.instance;
   }
 
   protected initializeRoutes(): void {

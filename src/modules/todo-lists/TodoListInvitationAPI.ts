@@ -14,7 +14,6 @@ import { invitationByIdSchema, type InvitationByIdParams } from "./schema/sharin
  * invited user can answer an invitation.
  */
 export class TodoListInvitationAPI extends APIModule {
-  private static instance: TodoListInvitationAPI;
   private invitationService: TodoListInvitationService;
   private todoListService: TodoListService;
 
@@ -23,11 +22,6 @@ export class TodoListInvitationAPI extends APIModule {
 
     this.invitationService = this.dependsOn(TodoListInvitationService);
     this.todoListService = this.dependsOn(TodoListService);
-
-    if (!TodoListInvitationAPI.instance) {
-      TodoListInvitationAPI.instance = this;
-    }
-    return TodoListInvitationAPI.instance;
   }
 
   protected initializeRoutes(): void {

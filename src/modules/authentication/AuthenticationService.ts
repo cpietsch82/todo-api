@@ -18,7 +18,6 @@ let dummyPasswordHash: Promise<string> | undefined;
 const getDummyPasswordHash = () => (dummyPasswordHash ??= hashPassword(crypto.randomBytes(32).toString("hex")));
 
 export class AuthenticationService extends BaseModule {
-  public static instance: AuthenticationService;
   protected tokenService: TokenService;
   protected authorizationService: AuthorizationService;
 
@@ -27,12 +26,6 @@ export class AuthenticationService extends BaseModule {
 
     this.tokenService = this.dependsOn(TokenService);
     this.authorizationService = this.dependsOn(AuthorizationService);
-
-    if (!AuthenticationService.instance) {
-      AuthenticationService.instance = this;
-    }
-
-    return AuthenticationService.instance;
   }
 
   async register(

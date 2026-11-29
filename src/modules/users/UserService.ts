@@ -9,7 +9,6 @@ import { withRetryOnDeadlock } from "@/utils/dbErrors";
 import { TodoCommentService } from "@/modules/todos/TodoCommentService";
 
 export class UserService extends BaseModule {
-  public static instance: UserService;
   protected todoListService: TodoListService;
   protected todoCommentService: TodoCommentService;
 
@@ -17,11 +16,6 @@ export class UserService extends BaseModule {
     super("user.service", "Business logic for User management");
     this.todoListService = this.dependsOn(TodoListService);
     this.todoCommentService = this.dependsOn(TodoCommentService);
-
-    if (!UserService.instance) {
-      UserService.instance = this;
-    }
-    return UserService.instance;
   }
 
   async createUser(data: NewUser): Promise<User> {

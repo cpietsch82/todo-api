@@ -18,17 +18,11 @@ export interface AccessingUser {
 }
 
 export class TodoService extends BaseModule {
-  public static instance: TodoService;
   protected todoListService: TodoListService;
 
   constructor() {
     super("todo.service", "Business logic for Todo management");
     this.todoListService = this.dependsOn(TodoListService);
-
-    if (!TodoService.instance) {
-      TodoService.instance = this;
-    }
-    return TodoService.instance;
   }
 
   /**

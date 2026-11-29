@@ -33,16 +33,8 @@ export interface ReplaceUserRolesRequest {
 }
 
 export class AuthorizationService extends BaseModule {
-  public static instance: AuthorizationService;
-
   constructor() {
     super("authorization.service", "Business logic for authorization role and permission resolution");
-
-    if (!AuthorizationService.instance) {
-      AuthorizationService.instance = this;
-    }
-
-    return AuthorizationService.instance;
   }
 
   /**

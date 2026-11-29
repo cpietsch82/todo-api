@@ -124,8 +124,6 @@ export type TypedRequest<TParams = any, TBody = any, TQuery = any> = Omit<Reques
 // };
 
 export class ExpressAPI extends BaseModule {
-  private static instance: ExpressAPI;
-
   private app: Express;
 
   protected router: Router;
@@ -151,10 +149,6 @@ export class ExpressAPI extends BaseModule {
     this.versionService = this.dependsOn(VersionService);
 
     this.setupMiddleware();
-
-    if (!ExpressAPI.instance) ExpressAPI.instance = this;
-
-    return ExpressAPI.instance;
   }
 
   private setupMiddleware(): void {

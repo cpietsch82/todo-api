@@ -8,18 +8,12 @@ import { validateBody, validateParams } from "@/middleware/validate";
 import { requirePermissions, requireUserOwnership } from "@/middleware/permissions";
 
 export class UserAPI extends APIModule {
-  public static instance: UserAPI;
   protected userService: UserService;
 
   constructor() {
     super("user.api", "API Module for User management", "/users");
 
     this.userService = this.dependsOn(UserService);
-
-    if (!UserAPI.instance) {
-      UserAPI.instance = this;
-    }
-    return UserAPI.instance;
   }
 
   protected initializeRoutes(): void {

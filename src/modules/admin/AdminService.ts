@@ -44,7 +44,6 @@ function toAdminUser(user: User, claims: AuthorizationClaims | undefined): Admin
  * AuthorizationService, which is injected.
  */
 export class AdminService extends BaseModule {
-  public static instance: AdminService;
   protected authorizationService: AuthorizationService;
   protected userService: UserService;
 
@@ -52,11 +51,6 @@ export class AdminService extends BaseModule {
     super("admin.service", "Business logic for administrative tasks");
     this.authorizationService = this.dependsOn(AuthorizationService);
     this.userService = this.dependsOn(UserService);
-
-    if (!AdminService.instance) {
-      AdminService.instance = this;
-    }
-    return AdminService.instance;
   }
 
   /** All users, ordered by username, each with roles and permissions. */
