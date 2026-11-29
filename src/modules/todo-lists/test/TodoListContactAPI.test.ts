@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -33,7 +34,7 @@ describe("GET /api/todo-list-contacts", () => {
       .set(await createAuthHeader(user, options));
 
   beforeAll(() => {
-    new TodoListContactAPI();
+    resolveModule(TodoListContactAPI);
     server = getTestServer();
   });
 

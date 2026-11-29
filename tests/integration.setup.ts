@@ -1,4 +1,5 @@
 // tests/setup/integration.setup.ts
+import { resolveModule } from "../src/modules/core/resolveModule";
 import { beforeAll, afterAll, afterEach } from "vitest";
 import { Express } from "express";
 import type { Server } from "node:http";
@@ -21,7 +22,7 @@ export async function setupIntegrationTests(): Promise<Express> {
   }
 
   console.log("Express + Services initialisieren")
-  const api = new ExpressAPI();
+  const api = resolveModule(ExpressAPI);
   api.listen();
   app = api.getApp();
   testServer = await listenOnLoopback(app);
@@ -77,7 +78,7 @@ export async function teardownIntegrationTests() {
     testServer = null;
   }
   if (app) {
-    const api = new ExpressAPI();
+    const api = resolveModule(ExpressAPI);
     await api.close();
   }
 }

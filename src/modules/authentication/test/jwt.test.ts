@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect } from "vitest";
 import crypto from "node:crypto";
 import { SignJWT, UnsecuredJWT, decodeJwt, decodeProtectedHeader } from "jose";
@@ -48,7 +49,7 @@ function signToken({
 }
 
 describe("access token", () => {
-  const service = new TokenService();
+  const service = resolveModule(TokenService);
 
   describe("generateAccessToken", () => {
     it("should sign with HS256 and set issuer, audience, subject and expiry", async () => {

@@ -21,15 +21,8 @@ export interface ListMember {
  * leave nor be removed; it has to hand the list over first.
  */
 export class TodoListMemberService extends BaseModule {
-  public static instance: TodoListMemberService;
-
   constructor() {
     super("todo-list-member.service", "Members of todo lists: roles, leaving, handing a list over");
-
-    if (!TodoListMemberService.instance) {
-      TodoListMemberService.instance = this;
-    }
-    return TodoListMemberService.instance;
   }
 
   /** The owner first, then the members by username. */

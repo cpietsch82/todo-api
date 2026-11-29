@@ -9,7 +9,6 @@ import AuthorizationService from "../authorization/AuthorizationService";
 import { db } from "@/db";
 import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { refreshTokens } from "./schema/authentication.schema";
-import { resolveModule } from "@modules/core/resolveModule";
 
 // Access tokens are only accepted when they were issued by this api for this api, signed with HS256.
 export const JWT_ISSUER = "todo-api";
@@ -48,21 +47,14 @@ export const REFRESH_TOKEN_REUSE_GRACE_MS = 10_000;
 export const USED_REFRESH_TOKEN_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 class TokenService extends BaseModule {
-  public static instance: TokenService;
   protected userService: UserService;
   protected authorizationService: AuthorizationService;
 
   constructor() {
     super("auth.token.service", "Business Logic for Token Management");
 
-    this.userService = resolveModule(UserService);
-    this.authorizationService = resolveModule(AuthorizationService);
-
-    if (!TokenService.instance) {
-      TokenService.instance = this;
-    }
-
-    return TokenService.instance;
+    this.userService = this.dependsOn(UserService);
+    this.authorizationService = this.dependsOn(AuthorizationService);
   }
 
   // ---------------------------------------------------------------------------

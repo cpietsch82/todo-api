@@ -7,22 +7,15 @@ import { todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
 import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { withRetryOnDeadlock } from "@/utils/dbErrors";
 import { TodoCommentService } from "@/modules/todos/TodoCommentService";
-import { resolveModule } from "@modules/core/resolveModule";
 
 export class UserService extends BaseModule {
-  public static instance: UserService;
   protected todoListService: TodoListService;
   protected todoCommentService: TodoCommentService;
 
   constructor() {
     super("user.service", "Business logic for User management");
-    this.todoListService = resolveModule(TodoListService);
-    this.todoCommentService = resolveModule(TodoCommentService);
-
-    if (!UserService.instance) {
-      UserService.instance = this;
-    }
-    return UserService.instance;
+    this.todoListService = this.dependsOn(TodoListService);
+    this.todoCommentService = this.dependsOn(TodoCommentService);
   }
 
   async createUser(data: NewUser): Promise<User> {

@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -60,8 +61,8 @@ describe("Invitations to a todo list (invitee side)", () => {
       .set(await createAuthHeader(user, options));
 
   beforeAll(() => {
-    new TodoListAPI();
-    new TodoListInvitationAPI();
+    resolveModule(TodoListAPI);
+    resolveModule(TodoListInvitationAPI);
     server = getTestServer();
   });
 

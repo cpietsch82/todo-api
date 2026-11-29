@@ -43,8 +43,8 @@ describe("Live events for comment changes", () => {
   let stream: FakeStream;
 
   beforeAll(() => {
-    new TodoAPI();
-    new TodoCommentAPI();
+    resolveModule(TodoAPI);
+    resolveModule(TodoCommentAPI);
     server = getTestServer();
   });
 

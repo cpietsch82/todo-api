@@ -22,8 +22,8 @@ describe("TodoCommentAPI – reading the written comment back", () => {
   let todo: Todo;
 
   beforeAll(() => {
-    new TodoAPI();
-    new TodoCommentAPI();
+    resolveModule(TodoAPI);
+    resolveModule(TodoCommentAPI);
     server = getTestServer();
   });
 

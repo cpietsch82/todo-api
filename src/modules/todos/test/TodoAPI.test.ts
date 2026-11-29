@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -12,7 +13,7 @@ describe("TodoAPI", () => {
   let server: Server;
 
   beforeAll(async () => {
-    new TodoAPI();
+    resolveModule(TodoAPI);
     server = getTestServer();
   });
 

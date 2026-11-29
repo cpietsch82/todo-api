@@ -30,14 +30,12 @@ import {
   type ListMemberParams,
   type TransferListBody,
 } from "./schema/sharing.schema";
-import { resolveModule } from "@modules/core/resolveModule";
 
 /**
  * Lists of todos. Who may do what in a list follows from the role in it (requireListRole); the permissions of the
  * access token are only the coarse gate.
  */
 export class TodoListAPI extends APIModule {
-  private static instance: TodoListAPI;
   private todoListService: TodoListService;
   private memberService: TodoListMemberService;
   private invitationService: TodoListInvitationService;
@@ -45,14 +43,9 @@ export class TodoListAPI extends APIModule {
   constructor() {
     super("todo-list.api", "API Module for todo lists", "/todo-lists");
 
-    this.todoListService = resolveModule(TodoListService);
-    this.memberService = resolveModule(TodoListMemberService);
-    this.invitationService = resolveModule(TodoListInvitationService);
-
-    if (!TodoListAPI.instance) {
-      TodoListAPI.instance = this;
-    }
-    return TodoListAPI.instance;
+    this.todoListService = this.dependsOn(TodoListService);
+    this.memberService = this.dependsOn(TodoListMemberService);
+    this.invitationService = this.dependsOn(TodoListInvitationService);
   }
 
   protected initializeRoutes(): void {

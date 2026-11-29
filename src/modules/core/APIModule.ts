@@ -1,6 +1,5 @@
 import { BaseModule } from "./BaseModule";
 import { ExpressAPI, SubRouter } from "@modules/express/Express";
-import { resolveModule } from "@modules/core/resolveModule";
 
 export abstract class APIModule extends BaseModule {
   protected router: SubRouter;
@@ -11,11 +10,17 @@ export abstract class APIModule extends BaseModule {
     if (!moduleId.endsWith(".api")) throw new Error("API Module IDs must end with .api");
     super(moduleId, description);
 
-    this.expressAPI = resolveModule(ExpressAPI);
+    this.expressAPI = this.dependsOn(ExpressAPI);
     this.router = isPreAuthRoute ? this.expressAPI.preAuthRoute(apiRoute) : this.expressAPI.route(apiRoute);
+  }
 
+  /**
+   * The routes come after the constructor of the subclass, so initializeRoutes can use the fields it filled.
+   */
+  protected afterConstruction(): void {
     this.initializeRoutes();
   }
 
+  /** registers the routes on this.router; the dependencies are in the fields by now, dependsOn is not allowed here */
   protected abstract initializeRoutes(): void;
 }

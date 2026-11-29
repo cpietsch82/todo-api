@@ -56,8 +56,8 @@ describe("GET /api/todos/:todoId/comments/events", () => {
     });
 
   beforeAll(() => {
-    new TodoAPI();
-    new TodoCommentAPI();
+    resolveModule(TodoAPI);
+    resolveModule(TodoCommentAPI);
     server = getTestServer();
   });
 

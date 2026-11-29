@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -19,7 +20,7 @@ describe("ExpressAPI", () => {
 
   beforeAll(() => {
     server = getTestServer();
-    api = new ExpressAPI();
+    api = resolveModule(ExpressAPI);
 
     // routes without authentication, used to check the predefined response helpers
     const open = api.preAuthRoute("/express-test");
@@ -148,7 +149,7 @@ describe("ExpressAPI", () => {
   // ---------------------------------------------------------------------------
   describe("module", () => {
     it("should always return the same singleton instance", () => {
-      expect(new ExpressAPI()).toBe(api);
+      expect(resolveModule(ExpressAPI)).toBe(api);
     });
 
     it("should expose its module id and description", () => {
@@ -212,7 +213,7 @@ describe("ExpressAPI", () => {
     it("should match the output of the VersionService", async () => {
       const response = await request(server).get("/api/version");
 
-      expect(response.body).toEqual(new VersionService().getVersionInfo());
+      expect(response.body).toEqual(resolveModule(VersionService).getVersionInfo());
     });
 
     it("should use the commit from the environment when available", async () => {
