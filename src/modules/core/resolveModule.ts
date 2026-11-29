@@ -6,8 +6,11 @@ type Session = { built: ModuleClass[]; cycles: string[][]; errors: unknown[] };
 
 /** one instance per module class, filled by successful sessions only */
 const cache = new Map<ModuleClass, BaseModule>();
-/** the module classes whose constructors are running right now, innermost last */
-const stack: ModuleClass[] = [];
+/**
+ * The modules being built right now, innermost last. constructed turns true once the constructor returned,
+ * the module stays on the stack during afterConstruction so modules resolved there count as its dependencies.
+ */
+const stack: { ModuleClass: ModuleClass; constructed: boolean }[] = [];
 /** the running session: from the outermost resolve until it returns */
 let session: Session | null = null;
 
@@ -72,11 +75,12 @@ export function takeConstructPermit(ModuleClass: object): boolean {
 }
 
 /**
- * True while the constructor of this very module runs, including methods it calls (like initializeRoutes from the APIModule constructor).
- * The innermost class on the stack is the one being built, any other module is done.
+ * True while the constructor of this very module runs, including methods it calls, but no longer in afterConstruction.
+ * The innermost entry of the stack is the module being built, any other module is done.
  */
 export function isConstructing(module: object): boolean {
-  return stack.length > 0 && stack[stack.length - 1] === module.constructor;
+  const innermost = stack[stack.length - 1];
+  return innermost !== undefined && innermost.ModuleClass === module.constructor && !innermost.constructed;
 }
 
 function inSession<R>(run: (current: Session) => R): R {
@@ -106,16 +110,21 @@ function resolveInSession<T extends BaseModule>(ModuleClass: ModuleClass<T>): T 
   const cached = cache.get(ModuleClass);
   if (cached) return cached as T;
 
-  const start = stack.indexOf(ModuleClass);
+  const start = stack.findIndex((entry) => entry.ModuleClass === ModuleClass);
   if (start !== -1) {
-    addCycle([...stack.slice(start), ModuleClass].map((module) => module.name));
+    addCycle([...stack.slice(start).map((entry) => entry.ModuleClass.name), ModuleClass.name]);
     return placeholder as T;
   }
 
-  stack.push(ModuleClass);
+  const entry = { ModuleClass: ModuleClass as ModuleClass, constructed: false };
+  stack.push(entry);
   constructPermit = ModuleClass;
   try {
     const module = new ModuleClass();
+    constructPermit = null;
+    entry.constructed = true;
+    // protected for the modules themselves, only the resolver calls it from outside
+    (module as unknown as { afterConstruction(): void }).afterConstruction();
     cache.set(ModuleClass, module);
     session!.built.push(ModuleClass);
     return module;

@@ -24,6 +24,12 @@ export abstract class BaseModule {
   }
 
   /**
+   * Called by the resolver right after the constructor, when the subclass has filled all its fields.
+   * dependsOn is no longer allowed here, use the fields. APIModule registers its routes here.
+   */
+  protected afterConstruction(): void {}
+
+  /**
    * Returns the one instance of a module this module depends on, built on first use.
    * Only while this module is constructed, so the start sees every dependency and finds every cycle, see resolveModule.
    * Methods use the field the constructor filled.

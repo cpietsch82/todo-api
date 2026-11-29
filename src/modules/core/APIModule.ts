@@ -12,9 +12,15 @@ export abstract class APIModule extends BaseModule {
 
     this.expressAPI = this.dependsOn(ExpressAPI);
     this.router = isPreAuthRoute ? this.expressAPI.preAuthRoute(apiRoute) : this.expressAPI.route(apiRoute);
+  }
 
+  /**
+   * The routes come after the constructor of the subclass, so initializeRoutes can use the fields it filled.
+   */
+  protected afterConstruction(): void {
     this.initializeRoutes();
   }
 
+  /** registers the routes on this.router; the dependencies are in the fields by now, dependsOn is not allowed here */
   protected abstract initializeRoutes(): void;
 }

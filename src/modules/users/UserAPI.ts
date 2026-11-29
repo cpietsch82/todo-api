@@ -17,7 +17,7 @@ export class UserAPI extends APIModule {
   }
 
   protected initializeRoutes(): void {
-    const requireCurrentUser = requireUserOwnership(this.dependsOn(UserService));
+    const requireCurrentUser = requireUserOwnership(this.userService);
 
     this.router.get("/", requirePermissions("users:list"), this.getAllUsers.bind(this));
     this.router.get(

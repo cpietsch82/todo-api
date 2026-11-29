@@ -226,6 +226,49 @@ class HelperCycleB extends BaseModule {
   }
 }
 
+let seenInAfterConstruction: Leaf | undefined;
+
+class WithAfterConstruction extends BaseModule {
+  leaf: Leaf;
+
+  constructor() {
+    super("with-after-construction", "with after construction");
+    this.leaf = this.dependsOn(Leaf);
+  }
+
+  protected afterConstruction(): void {
+    seenInAfterConstruction = this.leaf;
+  }
+}
+
+class DependsOnInAfterConstruction extends BaseModule {
+  constructor() {
+    super("depends-on-in-after-construction", "depends on in after construction");
+  }
+
+  protected afterConstruction(): void {
+    this.dependsOn(Leaf);
+  }
+}
+
+// like a middleware default in initializeRoutes: resolves a module that depends back on the module being set up
+class AfterConstructionCycleA extends BaseModule {
+  constructor() {
+    super("after-construction-cycle-a", "after construction cycle a");
+  }
+
+  protected afterConstruction(): void {
+    resolveModule(AfterConstructionCycleB);
+  }
+}
+
+class AfterConstructionCycleB extends BaseModule {
+  constructor() {
+    super("after-construction-cycle-b", "after construction cycle b");
+    this.dependsOn(AfterConstructionCycleA);
+  }
+}
+
 let selfNewTried = false;
 
 // builds a second instance of itself with new while its own constructor runs
@@ -311,6 +354,24 @@ describe("resolveModule", () => {
   it("should allow dependsOn in a method the constructor calls", () => {
     // like initializeRoutes, which the APIModule constructor calls
     expect(resolveModule(SetupInMethod).leaf).toBe(resolveModule(Leaf));
+  });
+
+  it("should call afterConstruction once the constructor has filled the fields", () => {
+    const module = resolveModule(WithAfterConstruction);
+    expect(seenInAfterConstruction).toBeInstanceOf(Leaf);
+    expect(seenInAfterConstruction).toBe(module.leaf);
+  });
+
+  it("should refuse dependsOn in afterConstruction", () => {
+    expect(() => resolveModule(DependsOnInAfterConstruction)).toThrow(
+      "DependsOnInAfterConstruction.dependsOn(Leaf) may only be called while DependsOnInAfterConstruction is constructed",
+    );
+  });
+
+  it("should see a cycle through a module resolved in afterConstruction", () => {
+    expect(() => resolveModule(AfterConstructionCycleA)).toThrow(
+      "Dependency cycle: AfterConstructionCycleA → AfterConstructionCycleB → AfterConstructionCycleA",
+    );
   });
 
   it("should refuse dependsOn of another module while a constructor runs", () => {
