@@ -27,15 +27,8 @@ const memberCountOfList = sql<number>`(select count(*) from ${todoListMembers} w
 );
 
 export class TodoListService extends BaseModule {
-  public static instance: TodoListService;
-
   constructor() {
     super("todo-list.service", "Business logic for todo lists and the roles of their users");
-
-    if (!TodoListService.instance) {
-      TodoListService.instance = this;
-    }
-    return TodoListService.instance;
   }
 
   async getListById(listId: string): Promise<TodoList | undefined> {

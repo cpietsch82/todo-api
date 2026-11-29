@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -25,7 +26,7 @@ describe("AuthAPI failed logins per account", () => {
     // the limiters read the limits when the routes are created; the limit per IP stays high (vitest.config.ts)
     vi.spyOn(env, "LOGIN_ACCOUNT_RATE_LIMIT_MAX", "get").mockReturnValue(3);
 
-    new AuthenticationAPI();
+    resolveModule(AuthenticationAPI);
     server = getTestServer();
   });
 

@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { NextFunction, Request, Response } from "express";
 import { eq } from "drizzle-orm";
@@ -29,7 +30,7 @@ async function run(handler: ReturnType<typeof requireFreshPermissions>, user: Us
 }
 
 describe("permission checks against the database", () => {
-  const authorizationService = new AuthorizationService();
+  const authorizationService = resolveModule(AuthorizationService);
   let testUser: User;
 
   beforeEach(async () => {

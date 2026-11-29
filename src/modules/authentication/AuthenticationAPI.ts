@@ -11,22 +11,16 @@ import {
   createRegisterRateLimiter,
   createTokenRateLimiter,
 } from "@/middleware/rateLimit";
-import { resolveModule } from "@modules/core/resolveModule";
 
 export class AuthenticationAPI extends APIModule {
-  public static instance: AuthenticationAPI;
   protected authenticationService: AuthenticationService;
   protected tokenService: TokenService;
 
   constructor() {
     super("authentication.api", "API Module for user authentication operations", "/auth", true);
 
-    this.authenticationService = resolveModule(AuthenticationService);
-    this.tokenService = resolveModule(TokenService);
-
-    if (!AuthenticationAPI.instance) AuthenticationAPI.instance = this;
-
-    return AuthenticationAPI.instance;
+    this.authenticationService = this.dependsOn(AuthenticationService);
+    this.tokenService = this.dependsOn(TokenService);
   }
 
   protected initializeRoutes(): void {

@@ -38,17 +38,11 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * the updater (the only container with access to docker) writes the status and answers the requests.
  */
 export class ContainerService extends BaseModule {
-  public static instance: ContainerService;
   /** how long the api waits for the updater to answer a log request (shorter in the tests) */
   public logWaitMs = 15_000;
 
   constructor() {
     super("container.service", "Status and logs of the docker containers");
-
-    if (!ContainerService.instance) {
-      ContainerService.instance = this;
-    }
-    return ContainerService.instance;
   }
 
   // ---------------------------------------------------------------------------

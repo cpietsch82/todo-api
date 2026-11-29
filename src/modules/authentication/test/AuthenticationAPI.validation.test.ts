@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -24,7 +25,7 @@ describe("Validation of the registration", () => {
   let server: Server;
 
   beforeAll(() => {
-    new AuthenticationAPI();
+    resolveModule(AuthenticationAPI);
     server = getTestServer();
   });
 

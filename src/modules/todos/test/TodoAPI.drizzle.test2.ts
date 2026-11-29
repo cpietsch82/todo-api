@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
 import { ExpressAPI } from "@modules/express/Express";
@@ -10,8 +11,8 @@ describe("TodoAPI with drizzle-zod", () => {
   let server: Express;
 
   beforeEach(() => {
-    api = new ExpressAPI();
-    new TodoAPI();
+    api = resolveModule(ExpressAPI);
+    resolveModule(TodoAPI);
     server = api.getApp();
   });
 

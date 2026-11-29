@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -38,8 +39,8 @@ describe("TodoAPI with lists", () => {
   let list: TodoList;
 
   beforeAll(() => {
-    new TodoAPI();
-    new TodoCommentAPI();
+    resolveModule(TodoAPI);
+    resolveModule(TodoCommentAPI);
     server = getTestServer();
   });
 

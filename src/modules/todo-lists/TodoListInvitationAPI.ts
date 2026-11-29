@@ -8,27 +8,20 @@ import type { TypedRequestParams } from "../express/Express";
 import { TodoListService } from "./TodoListService";
 import { TodoListInvitationService } from "./TodoListInvitationService";
 import { invitationByIdSchema, type InvitationByIdParams } from "./schema/sharing.schema";
-import { resolveModule } from "@modules/core/resolveModule";
 
 /**
  * The invitations to lists as the invited user sees them: the own open ones, accepting and declining them. Only the
  * invited user can answer an invitation.
  */
 export class TodoListInvitationAPI extends APIModule {
-  private static instance: TodoListInvitationAPI;
   private invitationService: TodoListInvitationService;
   private todoListService: TodoListService;
 
   constructor() {
     super("todo-list-invitation.api", "API Module for the own invitations to todo lists", "/todo-list-invitations");
 
-    this.invitationService = resolveModule(TodoListInvitationService);
-    this.todoListService = resolveModule(TodoListService);
-
-    if (!TodoListInvitationAPI.instance) {
-      TodoListInvitationAPI.instance = this;
-    }
-    return TodoListInvitationAPI.instance;
+    this.invitationService = this.dependsOn(TodoListInvitationService);
+    this.todoListService = this.dependsOn(TodoListService);
   }
 
   protected initializeRoutes(): void {

@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -42,7 +43,7 @@ describe("POST /api/todo-lists/:listId/transfer", () => {
       .send({ userId });
 
   beforeAll(() => {
-    new TodoListAPI();
+    resolveModule(TodoListAPI);
     server = getTestServer();
   });
 

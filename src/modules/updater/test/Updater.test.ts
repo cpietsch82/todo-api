@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
@@ -22,7 +23,7 @@ const CONFIG: UpdaterConfig = {
 };
 
 describe("Updater", () => {
-  const deploymentService = new DeploymentService();
+  const deploymentService = resolveModule(DeploymentService);
   let testUser: User;
   let projectDir: string;
   let deployEnv: DeployEnvFile;

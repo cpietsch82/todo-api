@@ -1,3 +1,4 @@
+import { resolveModule } from "../src/modules/core/resolveModule";
 import { User, users, Todo, todos } from "@/db/schema";
 import { db } from "@/db";
 import TokenService from "@/modules/authentication/TokenService";
@@ -53,7 +54,7 @@ export interface TestTokenOptions {
 
 export async function createTestToken(user: User, options: TestTokenOptions = {}): Promise<string> {
   const roles = options.roles ?? [options.role ?? "user"];
-  const tokenService = new TokenService();
+  const tokenService = resolveModule(TokenService);
 
   return tokenService.generateAccessToken({
     ...buildJwtClaims(user, {

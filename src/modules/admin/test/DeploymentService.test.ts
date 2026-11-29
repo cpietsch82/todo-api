@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -22,7 +23,7 @@ async function errorOf(promise: Promise<unknown>): Promise<unknown> {
 }
 
 describe("DeploymentService", () => {
-  const service = new DeploymentService();
+  const service = resolveModule(DeploymentService);
   let testUser: User;
 
   beforeEach(async () => {

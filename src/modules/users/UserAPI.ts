@@ -6,25 +6,18 @@ import { TypedRequest, TypedRequestParams } from "../express/Express";
 import { typedHandler } from "@/utils/typedHandler";
 import { validateBody, validateParams } from "@/middleware/validate";
 import { requirePermissions, requireUserOwnership } from "@/middleware/permissions";
-import { resolveModule } from "@modules/core/resolveModule";
 
 export class UserAPI extends APIModule {
-  public static instance: UserAPI;
   protected userService: UserService;
 
   constructor() {
     super("user.api", "API Module for User management", "/users");
 
-    this.userService = resolveModule(UserService);
-
-    if (!UserAPI.instance) {
-      UserAPI.instance = this;
-    }
-    return UserAPI.instance;
+    this.userService = this.dependsOn(UserService);
   }
 
   protected initializeRoutes(): void {
-    const requireCurrentUser = requireUserOwnership(resolveModule(UserService));
+    const requireCurrentUser = requireUserOwnership(this.userService);
 
     this.router.get("/", requirePermissions("users:list"), this.getAllUsers.bind(this));
     this.router.get(

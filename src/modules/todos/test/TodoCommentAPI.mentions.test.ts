@@ -36,8 +36,8 @@ describe("mentions in comment responses", () => {
   let todo: Todo;
 
   beforeAll(() => {
-    new TodoAPI();
-    new TodoCommentAPI();
+    resolveModule(TodoAPI);
+    resolveModule(TodoCommentAPI);
     server = getTestServer();
   });
 

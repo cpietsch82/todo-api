@@ -14,7 +14,6 @@ import { additionalRequestDetailsForTesting } from "@/middleware/additionalReque
 import { globalErrorHandler } from "@/middleware/globalErrorHandler";
 import TokenService from "../authentication/TokenService";
 import { requireAuthentication } from "@/middleware/permissions";
-import { resolveModule } from "@modules/core/resolveModule";
 // import https from "https";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -125,8 +124,6 @@ export type TypedRequest<TParams = any, TBody = any, TQuery = any> = Omit<Reques
 // };
 
 export class ExpressAPI extends BaseModule {
-  private static instance: ExpressAPI;
-
   private app: Express;
 
   protected router: Router;
@@ -148,14 +145,10 @@ export class ExpressAPI extends BaseModule {
     this.router = express.Router();
     this.preAuthRouter = express.Router();
 
-    this.tokenService = resolveModule(TokenService);
-    this.versionService = resolveModule(VersionService);
+    this.tokenService = this.dependsOn(TokenService);
+    this.versionService = this.dependsOn(VersionService);
 
     this.setupMiddleware();
-
-    if (!ExpressAPI.instance) ExpressAPI.instance = this;
-
-    return ExpressAPI.instance;
   }
 
   private setupMiddleware(): void {

@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -23,7 +24,7 @@ describe("AuthAPI rate limits", () => {
     vi.spyOn(env, "REGISTER_RATE_LIMIT_MAX", "get").mockReturnValue(2);
     vi.spyOn(env, "TOKEN_RATE_LIMIT_MAX", "get").mockReturnValue(2);
 
-    new AuthenticationAPI();
+    resolveModule(AuthenticationAPI);
     server = getTestServer();
   });
 

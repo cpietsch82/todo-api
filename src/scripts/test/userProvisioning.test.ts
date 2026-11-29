@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, vi } from "vitest";
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
@@ -82,7 +83,7 @@ describe("provisionUser", () => {
     const [user] = await db.select().from(users).where(eq(users.userId, result.userId));
     expect(user).toMatchObject({ username: "admin", firstName: "Ada", lastName: null });
 
-    const login = await new AuthenticationService().login("admin@example.com", PASSWORD);
+    const login = await resolveModule(AuthenticationService).login("admin@example.com", PASSWORD);
     expect(login).toBeDefined();
   });
 

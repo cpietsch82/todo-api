@@ -25,7 +25,6 @@ import {
 } from "./schema/admin.schema";
 import { ContainerService } from "./ContainerService";
 import type { Deployment, DeploymentAction } from "./schema/deployment.schema";
-import { resolveModule } from "@modules/core/resolveModule";
 
 // the permission that every operation requires, pull/deploy/restart only affect the api container
 const OPERATION_PERMISSIONS: Record<DeploymentAction, DockerPermission> = {
@@ -56,7 +55,6 @@ function toResponse(deployment: Deployment, { withOutput }: { withOutput: boolea
 }
 
 export class AdminAPI extends APIModule {
-  public static instance: AdminAPI;
   protected adminService: AdminService;
   protected deploymentService: DeploymentService;
   protected containerService: ContainerService;
@@ -65,15 +63,10 @@ export class AdminAPI extends APIModule {
   constructor() {
     super("admin.api", "API Module for administrative tasks", "/admin");
 
-    this.adminService = resolveModule(AdminService);
-    this.deploymentService = resolveModule(DeploymentService);
-    this.containerService = resolveModule(ContainerService);
-    this.versionService = resolveModule(VersionService);
-
-    if (!AdminAPI.instance) {
-      AdminAPI.instance = this;
-    }
-    return AdminAPI.instance;
+    this.adminService = this.dependsOn(AdminService);
+    this.deploymentService = this.dependsOn(DeploymentService);
+    this.containerService = this.dependsOn(ContainerService);
+    this.versionService = this.dependsOn(VersionService);
   }
 
   protected initializeRoutes(): void {

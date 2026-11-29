@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
 import ContainerService, { STATUS_STALE_AFTER_MS } from "@modules/admin/ContainerService";
 import { containerLogRequests, containerStatus } from "@modules/admin/schema/container.schema";
@@ -20,8 +21,8 @@ import type { User } from "@/db/schema";
 import type { UserRole } from "@modules/authorization/permissions";
 
 describe("AdminAPI", () => {
-  const authorizationService = new AuthorizationService();
-  const deploymentService = new DeploymentService();
+  const authorizationService = resolveModule(AuthorizationService);
+  const deploymentService = resolveModule(DeploymentService);
   let server: Server;
   let testUser: User;
 
@@ -39,7 +40,7 @@ describe("AdminAPI", () => {
   }
 
   beforeAll(async () => {
-    new AdminAPI();
+    resolveModule(AdminAPI);
     server = getTestServer();
 
     // a role that may only look at the status, to check that every operation requires its own permission
@@ -95,7 +96,7 @@ describe("AdminAPI", () => {
       const response = await request(server).get("/api/admin/version").set(await loginAs(testUser, ["user", "deployer"]));
 
       expect(response.status).toBe(200);
-      expect(response.body).toEqual(new VersionService().getVersionInfo());
+      expect(response.body).toEqual(resolveModule(VersionService).getVersionInfo());
     });
 
     it("should reject an admin without the role deployer", async () => {
@@ -320,7 +321,7 @@ describe("AdminAPI", () => {
   // containers (reported by the updater)
   // ---------------------------------------------------------------------------
   describe("containers", () => {
-    const containerService = new ContainerService();
+    const containerService = resolveModule(ContainerService);
     const originalWait = containerService.logWaitMs;
     let docker: FakeDocker;
     let reporter: ContainerReporter;

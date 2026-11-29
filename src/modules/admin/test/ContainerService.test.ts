@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -19,7 +20,7 @@ const POSTGRES = {
 };
 
 describe("ContainerService", () => {
-  const service = new ContainerService();
+  const service = resolveModule(ContainerService);
   const originalWait = service.logWaitMs;
   let testUser: User;
 

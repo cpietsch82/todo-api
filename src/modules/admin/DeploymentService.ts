@@ -34,15 +34,8 @@ export function trimOutput(output: string | undefined): string | undefined {
  * to docker) claims and executes them one after another.
  */
 export class DeploymentService extends BaseModule {
-  public static instance: DeploymentService;
-
   constructor() {
     super("deployment.service", "Queue and history of the docker operations of the api");
-
-    if (!DeploymentService.instance) {
-      DeploymentService.instance = this;
-    }
-    return DeploymentService.instance;
   }
 
   /**

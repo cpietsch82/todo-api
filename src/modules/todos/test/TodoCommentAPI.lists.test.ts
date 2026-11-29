@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -36,8 +37,8 @@ describe("Discussion of todos in a list", () => {
     db.delete(todoListMembers).where(and(eq(todoListMembers.listId, list.listId), eq(todoListMembers.userId, user.userId)));
 
   beforeAll(() => {
-    new TodoAPI();
-    new TodoCommentAPI();
+    resolveModule(TodoAPI);
+    resolveModule(TodoCommentAPI);
     server = getTestServer();
   });
 

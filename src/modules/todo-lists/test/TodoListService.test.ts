@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -10,7 +11,7 @@ import { generateTodo, generateUser } from "@tests/test.helpers";
 // registers the database cleanup hooks
 import "@tests/integration.setup";
 
-const service = new TodoListService();
+const service = resolveModule(TodoListService);
 
 async function createList(ownerId: string, name = "Einkauf"): Promise<TodoList> {
   const [list] = await db.insert(todoLists).values({ name, ownerId }).returning();
@@ -141,7 +142,7 @@ describe("UserService.deleteUser with lists", () => {
     const privateTodo = await generateTodo(owner.userId);
     const ownerTodoInForeignList = await generateTodo(owner.userId, { listId: foreignList.listId });
 
-    await new UserService().deleteUser(owner.userId);
+    await resolveModule(UserService).deleteUser(owner.userId);
 
     expect(await db.select().from(todoLists).where(eq(todoLists.listId, ownList.listId))).toHaveLength(0);
     expect(await todoById(ownerTodoInOwnList.todoId)).toBeUndefined();
