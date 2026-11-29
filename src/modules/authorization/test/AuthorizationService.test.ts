@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -10,7 +11,7 @@ import "@tests/integration.setup";
 import type { User } from "@/db/schema";
 
 describe("AuthorizationService", () => {
-  const service = new AuthorizationService();
+  const service = resolveModule(AuthorizationService);
   let testUser: User;
 
   const getAssignedRoleNames = async (userId: string) => {

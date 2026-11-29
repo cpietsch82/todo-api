@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { NextFunction, Request, Response } from "express";
 import crypto from "node:crypto";
@@ -15,7 +16,7 @@ function run(authorization?: string) {
   const res = { setHeader: vi.fn() } as unknown as Response;
   const next = vi.fn() as unknown as NextFunction;
 
-  const middleware = createAuthMiddleware(new TokenService());
+  const middleware = createAuthMiddleware(resolveModule(TokenService));
 
   return Promise.resolve(middleware(req, res, next) as unknown as Promise<void>).then(() => ({ req, res, next }));
 }

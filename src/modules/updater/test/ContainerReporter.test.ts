@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { db } from "@/db";
 import { containerLogRequests } from "@modules/admin/schema/container.schema";
@@ -11,7 +12,7 @@ import { FakeDocker } from "./FakeDocker";
 import "@tests/integration.setup";
 
 describe("ContainerReporter", () => {
-  const containerService = new ContainerService();
+  const containerService = resolveModule(ContainerService);
   let docker: FakeDocker;
   let reporter: ContainerReporter;
   let testUser: User;

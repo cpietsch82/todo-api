@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -27,7 +28,7 @@ describe("Rate limit of invitations", () => {
     // the limiter reads the limit when the routes are created
     vi.spyOn(env, "INVITATION_RATE_LIMIT_MAX", "get").mockReturnValue(3);
 
-    new TodoListAPI();
+    resolveModule(TodoListAPI);
     server = getTestServer();
   });
 

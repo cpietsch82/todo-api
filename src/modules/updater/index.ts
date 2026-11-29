@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import fs from "node:fs";
 import path from "node:path";
 import env from "../../../env";
@@ -31,7 +32,7 @@ async function main() {
     commandTimeoutMs: env.UPDATER_COMMAND_TIMEOUT_MS,
   });
   const updater = new Updater(
-    new DeploymentService(),
+    resolveModule(DeploymentService),
     compose,
     new DeployEnvFile(path.join(projectDir, DEPLOY_ENV_FILE_NAME)),
     {
@@ -47,7 +48,7 @@ async function main() {
   updater.start();
 
   // status and logs of the containers, next to the operations so they also work during a long deploy
-  const reporter = new ContainerReporter(new ContainerService(), compose, {
+  const reporter = new ContainerReporter(resolveModule(ContainerService), compose, {
     statusIntervalMs: STATUS_REFRESH_INTERVAL_MS,
     logPollIntervalMs: LOG_POLL_INTERVAL_MS,
   });

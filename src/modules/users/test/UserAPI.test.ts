@@ -20,9 +20,9 @@ describe("UserAPI", () => {
   let testUser: User;
 
   beforeAll(async () => {
-    new UserAPI();
-    new TodoAPI();
-    new TodoCommentAPI();
+    resolveModule(UserAPI);
+    resolveModule(TodoAPI);
+    resolveModule(TodoCommentAPI);
     server = getTestServer();
   });
 

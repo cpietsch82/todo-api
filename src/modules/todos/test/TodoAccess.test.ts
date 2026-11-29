@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import { TodoService } from "@modules/todos/TodoService";
 import { TodoCommentService } from "@modules/todos/TodoCommentService";
@@ -13,8 +14,8 @@ const asUser = (user: User) => ({ id: user.userId, permissions: getPermissionsFo
 const asAdmin = (user: User) => ({ id: user.userId, permissions: getPermissionsForRole("admin") });
 
 describe("todo access and discussion", () => {
-  const todoService = new TodoService();
-  const commentService = new TodoCommentService();
+  const todoService = resolveModule(TodoService);
+  const commentService = resolveModule(TodoCommentService);
   let creator: User;
   let other: User;
   let todo: Todo;

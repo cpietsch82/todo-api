@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -34,7 +35,7 @@ async function createList(ownerId: string, name = "Einkauf") {
 describe("todo list schema", () => {
   describe("permissions in the database", () => {
     it.each(["user", "admin"] as const)("should give the role %s the list permissions", async (role) => {
-      const authorizationService = new AuthorizationService();
+      const authorizationService = resolveModule(AuthorizationService);
       const user = await generateUser();
       await authorizationService.assignRoleToUser(user.userId, role);
 

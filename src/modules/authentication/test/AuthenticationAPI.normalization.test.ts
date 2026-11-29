@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -20,7 +21,7 @@ describe("Normalization of e-mail and username", () => {
   let server: Server;
 
   beforeAll(() => {
-    new AuthenticationAPI();
+    resolveModule(AuthenticationAPI);
     server = getTestServer();
   });
 

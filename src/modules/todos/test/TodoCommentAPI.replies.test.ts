@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -30,8 +31,8 @@ describe("Pages of the discussion of a todo", () => {
   let todo: Todo;
 
   beforeAll(() => {
-    new TodoAPI();
-    new TodoCommentAPI();
+    resolveModule(TodoAPI);
+    resolveModule(TodoCommentAPI);
     server = getTestServer();
   });
 
@@ -340,7 +341,7 @@ describe("Pages of the discussion of a todo", () => {
     it("should not write text back into a placeholder when the service is asked to update it", async () => {
       const parent = await placeholder(todo.todoId);
 
-      const result = await new TodoCommentService().updateTodoComment(parent.commentId, { comment: "zurück" });
+      const result = await resolveModule(TodoCommentService).updateTodoComment(parent.commentId, { comment: "zurück" });
 
       expect(result).toBeUndefined();
       expect(await commentById(parent.commentId)).toMatchObject({ comment: null, deletedAt: expect.any(Date) });

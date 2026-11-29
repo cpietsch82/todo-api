@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -10,7 +11,7 @@ import { getTestServer } from "@tests/integration.setup";
 import type { User } from "@/db/schema";
 
 describe("AdminAPI users and roles", () => {
-  const authorizationService = new AuthorizationService();
+  const authorizationService = resolveModule(AuthorizationService);
   let server: Server;
   let admin: User;
   let other: User;
@@ -27,8 +28,8 @@ describe("AdminAPI users and roles", () => {
   const rolesOf = async (user: User) => (await authorizationService.getStoredAuthorization(user.userId))!.roles.sort();
 
   beforeAll(() => {
-    new AdminAPI();
-    new UserAPI();
+    resolveModule(AdminAPI);
+    resolveModule(UserAPI);
     server = getTestServer();
   });
 

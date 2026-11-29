@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import crypto from "node:crypto";
@@ -16,7 +17,7 @@ import type { User } from "@/db/schema";
 const hash = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
 describe("TokenService refresh tokens", () => {
-  const service = new TokenService();
+  const service = resolveModule(TokenService);
   let testUser: User;
 
   const getStoredTokens = (userId: string) => db.select().from(refreshTokens).where(eq(refreshTokens.userId, userId));

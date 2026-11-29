@@ -1,3 +1,4 @@
+import { resolveModule } from "@modules/core/resolveModule";
 import { beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -20,7 +21,7 @@ describe("AuthAPI", () => {
   let server: Server;
 
   beforeAll(async () => {
-    new AuthenticationAPI();
+    resolveModule(AuthenticationAPI);
     server = getTestServer();
   });
 

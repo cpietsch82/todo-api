@@ -14,7 +14,7 @@ async function bootstrap() {
 
   await waitForDatabase();
 
-  const expressAPI = new ExpressAPI();
+  const expressAPI = resolveModule(ExpressAPI);
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- the API modules are found at runtime, see apiLoader
   instantiateAPIModules(findAPIModuleFiles().map((file) => require(file)));
   expressAPI.listen();
