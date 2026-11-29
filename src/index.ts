@@ -1,5 +1,5 @@
 import { ExpressAPI } from "@modules/express/Express";
-import { findAPIModuleFiles, instantiateAPIModules } from "@modules/core/apiLoader";
+import { findModuleFiles, loadModules } from "@modules/core/moduleLoader";
 import { waitForDatabase } from "@/db";
 import { startRefreshTokenCleanup } from "@/modules/authentication/refreshTokenCleanup";
 import { CommentEventsService } from "@/modules/todos/CommentEventsService";
@@ -14,9 +14,10 @@ async function bootstrap() {
 
   await waitForDatabase();
 
+  // all modules in one session: a dependency cycle stops the start here, with every cycle in the error, before the api listens
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- the modules are found at runtime, see moduleLoader
+  loadModules(findModuleFiles().map((file) => require(file)));
   const expressAPI = resolveModule(ExpressAPI);
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- the API modules are found at runtime, see apiLoader
-  instantiateAPIModules(findAPIModuleFiles().map((file) => require(file)));
   expressAPI.listen();
   const stopRefreshTokenCleanup = startRefreshTokenCleanup();
   const stopCommentHeartbeat = resolveModule(CommentEventsService).startHeartbeat();
