@@ -26,9 +26,9 @@ export const deployments = pgTable(
     // end of the command output (trimmed) and a short error message of a failed operation
     output: text("output"),
     error: text("error"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    startedAt: timestamp("started_at"),
-    finishedAt: timestamp("finished_at"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (table) => [
     index("idx_deployments_sequence").on(table.sequence),

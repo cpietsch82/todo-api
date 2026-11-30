@@ -24,8 +24,8 @@ export const todos = pgTable(
     listId: uuid("list_id").references(() => todoLists.listId, { onDelete: "set null" }),
     // increased with every change, for the detection of concurrent changes (not used yet)
     version: integer("version").default(1).notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
     // Unix-Timestamp in Sekunden (BigInt)
     // created_at: bigint("created_at", { mode: 'number' })
     // .default(sql`extract(epoch from now())`)
