@@ -17,8 +17,8 @@ export const todoLists = pgTable(
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => users.userId, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("idx_todo_lists_owner_id").on(table.ownerId)],
 );
@@ -35,7 +35,7 @@ export const todoListMembers = pgTable(
     role: todoListRoleEnum("role").notNull(),
     // who added the member, kept when that user is deleted
     addedBy: uuid("added_by").references(() => users.userId, { onDelete: "set null" }),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.listId, table.userId] }),
@@ -60,8 +60,8 @@ export const todoListInvitations = pgTable(
     invitedBy: uuid("invited_by")
       .notNull()
       .references(() => users.userId, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   },
   (table) => [
     check("chk_todo_list_invitations_target", sql`(${table.inviteeId} IS NULL) <> (${table.tokenHash} IS NULL)`),

@@ -14,8 +14,8 @@ export const authentications = pgTable(
       .unique()
       .references(() => users.userId, { onDelete: "cascade" }),
     password: varchar("password", { length: 255 }).notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("idx_auth_user_id").on(table.userId)],
 );
@@ -32,9 +32,9 @@ export const refreshTokens = pgTable(
       .references(() => users.userId, { onDelete: "cascade" }),
     familyId: uuid("family_id").defaultRandom().notNull(),
     tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
-    expiresAt: timestamp("expires_at").notNull(),
-    usedAt: timestamp("used_at"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index("idx_refresh_tokens_user_id").on(table.userId),
