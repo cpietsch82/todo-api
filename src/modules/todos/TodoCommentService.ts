@@ -162,8 +162,9 @@ export class TodoCommentService extends BaseModule {
     page: PageParams,
     executor: DbExecutor = db,
   ): Promise<{ items: DiscussionComment[]; nextCursor: string | null }> {
+    // the cursor holds UTC without offset, so it means the same instant whatever the time zone of the session
     const olderThanCursor = page.before
-      ? sql`(${todoComments.createdAt}, ${todoComments.commentId}) < (${page.before.createdAt}::timestamp, ${page.before.commentId}::uuid)`
+      ? sql`(${todoComments.createdAt}, ${todoComments.commentId}) < (${page.before.createdAt}::timestamp AT TIME ZONE 'UTC', ${page.before.commentId}::uuid)`
       : undefined;
 
     const rows = await executor
@@ -176,8 +177,8 @@ export class TodoCommentService extends BaseModule {
         updatedAt: todoComments.updatedAt,
         deletedAt: todoComments.deletedAt,
         // the text keeps the microseconds, which a JS Date would lose
-        // independent of the DateStyle of the server, always six digits of fraction
-        createdAtText: sql<string>`to_char(${todoComments.createdAt}, 'YYYY-MM-DD HH24:MI:SS.US')`,
+        // independent of the DateStyle of the server, always six digits of fraction, always in UTC
+        createdAtText: sql<string>`to_char(${todoComments.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US')`,
         // the alias is required: without it the correlated reference binds to the inner table and the count is always
         // 0 (Drizzle's alias() produced invalid SQL here)
         replyCount: sql<number>`(SELECT count(*) FROM todo_comments AS replies WHERE replies.parent_comment_id = ${todoComments.commentId})::int`,
