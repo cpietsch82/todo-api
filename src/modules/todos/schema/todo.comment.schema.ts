@@ -18,9 +18,9 @@ export const todoComments = pgTable(
     }),
     userId: uuid("user_id").references(() => users.userId, { onDelete: "set null" }),
     comment: text("comment"),
-    deletedAt: timestamp("deleted_at"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     check("todo_comments_text_unless_deleted", sql`${table.deletedAt} IS NOT NULL OR ${table.comment} IS NOT NULL`),

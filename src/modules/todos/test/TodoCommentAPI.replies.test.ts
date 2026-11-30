@@ -10,6 +10,8 @@ import { TodoAPI } from "@modules/todos/TodoAPI";
 import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
 import { todoComments } from "@modules/todos/schema/todo.comment.schema";
 import { TodoCommentService } from "@modules/todos/TodoCommentService";
+import { decodeCommentCursor } from "@modules/todos/commentCursor";
+import { pglite } from "@tests/test.db";
 import {
   createAuthHeader,
   generateTodo,
@@ -101,6 +103,42 @@ describe("Pages of the discussion of a todo", () => {
 
       expect(new Set(seen).size).toBe(5);
       expect(seen).toHaveLength(5);
+    });
+
+    describe("when the time zone of the database session is not UTC", () => {
+      beforeEach(async () => {
+        await db.insert(todoComments).values(
+          range(0, 25).map((i) => ({
+            todoId: todo.todoId,
+            userId: owner.userId,
+            comment: `c${i}`,
+            createdAt: new Date(Date.UTC(2026, 10, 27, 10, 0, i)),
+          })),
+        );
+      });
+
+      afterEach(async () => {
+        await pglite.exec("RESET TIME ZONE");
+      });
+
+      it("should encode the cursor in UTC", async () => {
+        await pglite.exec("SET TIME ZONE 'Europe/Berlin'");
+        const first = await get(viewer, todo.todoId);
+
+        expect(decodeCommentCursor(first.body.nextCursor)?.createdAt).toBe("2026-11-27 10:00:05.000000");
+        expect(first.body.lastCommentAt).toBe("2026-11-27T10:00:24.000Z");
+      });
+
+      it("should keep a cursor issued in UTC valid when the session time zone changes", async () => {
+        // explicitly: PGlite starts with the offset of the host (e.g. Etc/GMT-1), not with UTC
+        await pglite.exec("SET TIME ZONE 'UTC'");
+        const first = await get(viewer, todo.todoId);
+        await pglite.exec("SET TIME ZONE 'Europe/Berlin'");
+        const second = await get(viewer, todo.todoId, `?before=${first.body.nextCursor}`);
+
+        expect(second.body.items.map((c: { comment: string }) => c.comment)).toEqual(range(0, 5).map((i) => `c${i}`));
+        expect(second.body.nextCursor).toBeNull();
+      });
     });
 
     it("should only list top-level comments, each with its replyCount", async () => {

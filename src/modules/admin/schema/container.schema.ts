@@ -18,7 +18,7 @@ export const containerStatus = pgTable("container_status", {
   statusText: varchar("status_text", { length: 256 }).notNull(),
   exitCode: integer("exit_code"),
   // when the updater took the snapshot
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 // queued -> done | failed
@@ -36,8 +36,8 @@ export const containerLogRequests = pgTable(
     output: text("output"),
     error: text("error"),
     requestedBy: uuid("requested_by").references(() => users.userId, { onDelete: "set null" }),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    finishedAt: timestamp("finished_at"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (table) => [
     index("idx_container_log_requests_queued")
