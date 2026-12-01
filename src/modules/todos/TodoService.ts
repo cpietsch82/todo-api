@@ -142,7 +142,7 @@ export class TodoService extends BaseModule {
    * @param expectedListId the list of the todo as the access check saw it
    * @returns undefined when the todo does not exist (anymore)
    * @throws HttpError 404 unknown target list, 403 missing rights, 409 todo moved meanwhile, full target, or a todo
-   *   without creator that should leave its list
+   *   without creator, or of a former member, that should leave its list
    */
   async updateTodo(
     todoId: string,
@@ -180,6 +180,12 @@ export class TodoService extends BaseModule {
 
         if (updateData.listId === null && current.userId === null) {
           throw HttpError.conflict("A todo of a deleted user cannot leave its list");
+        }
+        // without a list the todo goes back to its creator: not to a former member, who would get the discussion that
+        // went on without them and moderate it. The source list is locked, like every change of its members
+        if (updateData.listId === null && expectedListId !== null) {
+          const role = await this.todoListService.getListRole(lockedLists.get(expectedListId)!, { id: current.userId! }, tx);
+          if (!role) throw HttpError.conflict("The creator is no longer a member of the list");
         }
 
         const [todo] = await tx

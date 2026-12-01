@@ -287,6 +287,28 @@ describe("TodoAPI with lists", () => {
       expect((await todoById(todo.todoId)).listId).toBe(list.listId);
     });
 
+    it("should keep the todo of a former member in its list, it would go back to them with the discussion", async () => {
+      const todo = await generateTodo(editor.userId, { listId: list.listId });
+      await db.delete(todoListMembers).where(eq(todoListMembers.userId, editor.userId));
+
+      const response = await patch(owner, todo.todoId, { listId: null });
+
+      expect(response.status).toBe(409);
+      expect(response.text).toBe("The creator is no longer a member of the list");
+      expect(await todoById(todo.todoId)).toMatchObject({ listId: list.listId, userId: editor.userId });
+    });
+
+    it("should still let the owner move the todo of a former member into another list", async () => {
+      const target = await createList(owner.userId, "Baumarkt");
+      const todo = await generateTodo(editor.userId, { listId: list.listId });
+      await db.delete(todoListMembers).where(eq(todoListMembers.userId, editor.userId));
+
+      const response = await patch(owner, todo.todoId, { listId: target.listId });
+
+      expect(response.status).toBe(201);
+      expect((await todoById(todo.todoId)).listId).toBe(target.listId);
+    });
+
     it("should keep a todo of a deleted user in its list", async () => {
       const gone = await generateUser();
       const todo = await generateTodo(gone.userId, { listId: list.listId });
