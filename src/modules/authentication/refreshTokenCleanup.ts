@@ -5,7 +5,8 @@ import { resolveModule } from "@modules/core/resolveModule";
 export const REFRESH_TOKEN_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
 /**
- * Removes expired and old used refresh tokens once right away and then in the given interval.
+ * Removes expired refresh tokens and the tokens of logins past their maximum age once right away and then in the
+ * given interval.
  * The timer does not keep the process alive.
  * @returns a function that stops the cleanup
  */
