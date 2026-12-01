@@ -8,7 +8,17 @@ import { buildJwtClaims, type Permission } from "../authorization/permissions";
 import AuthorizationService from "../authorization/AuthorizationService";
 import { db } from "@/db";
 import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
-import { refreshTokens } from "./schema/authentication.schema";
+import { refreshTokens, type RefreshTokenRecord } from "./schema/authentication.schema";
+
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Executor = typeof db | DbTransaction;
+
+/** why a refresh token cannot be rotated; the revocation that goes with it is already done in the transaction */
+interface RotationRejection {
+  reason: "REFRESH_TOKEN_INVALID" | "REFRESH_TOKEN_EXPIRED" | "REFRESH_TOKEN_REUSED";
+  /** set for a reuse after the grace period: the login that was revoked because of it */
+  revoked?: { userId: string; familyId: string };
+}
 
 // Access tokens are only accepted when they were issued by this api for this api, signed with HS256.
 export const JWT_ISSUER = "todo-api";
@@ -90,8 +100,8 @@ class TokenService extends BaseModule {
   }
 
   /** Ends a login: removes every token of the family, the used ones included. */
-  private async revokeFamily(familyId: string): Promise<void> {
-    await db.delete(refreshTokens).where(eq(refreshTokens.familyId, familyId));
+  private async revokeFamily(familyId: string, executor: Executor = db): Promise<void> {
+    await executor.delete(refreshTokens).where(eq(refreshTokens.familyId, familyId));
   }
 
   /**
@@ -103,8 +113,15 @@ class TokenService extends BaseModule {
     return (await this.issueRefreshToken(id, family)).token;
   }
 
-  /** creates a refresh token as described at generateRefreshToken and tells when it expires */
-  private async issueRefreshToken(id: string, family?: RefreshTokenFamily): Promise<{ token: string; expiresAt: Date }> {
+  /**
+   * creates a refresh token as described at generateRefreshToken and tells when it expires
+   * @param tx the running transaction (the rotation), otherwise an own one is used
+   */
+  private async issueRefreshToken(
+    id: string,
+    family?: RefreshTokenFamily,
+    tx?: DbTransaction,
+  ): Promise<{ token: string; expiresAt: Date }> {
     // Cryptographically random opaque token (not a JWT) – harder to forge,
     // easier to revoke without sharing secrets.
     const token = crypto.randomBytes(64).toString("hex");
@@ -112,7 +129,7 @@ class TokenService extends BaseModule {
     const familyEnd = this.familyEnd(family?.familyCreatedAt ?? now);
     const expiresAt = new Date(Math.min(now.getTime() + env.REFRESH_TOKEN_TTL_MS, familyEnd.getTime()));
 
-    await db.transaction(async (tx) => {
+    const store = async (tx: DbTransaction) => {
       await tx.insert(refreshTokens).values({
         userId: id,
         familyId: family?.familyId,
@@ -137,7 +154,8 @@ class TokenService extends BaseModule {
           ),
         );
       }
-    });
+    };
+    await (tx ? store(tx) : db.transaction(store));
 
     return { token, expiresAt };
   }
@@ -166,68 +184,84 @@ class TokenService extends BaseModule {
     return payload as JwtPayload;
   }
 
+  /**
+   * Exchanges a refresh token for a new pair (rotation). The new token belongs to the same login (family).
+   *
+   * Marking the old token and creating the new one happen in one transaction: when anything fails in between (the
+   * database, a restart), nothing changed and the client can simply try again with its token. Otherwise the token
+   * would be used up without a successor, and the next try would look like the reuse of a stolen token.
+   * Everything that can fail without writing (user, roles, signing the access token) is done before.
+   * @throws Error REFRESH_TOKEN_INVALID, REFRESH_TOKEN_EXPIRED, REFRESH_TOKEN_REUSED or UNKNOWN_USER
+   */
   async rotateRefreshToken(incomingToken: string): Promise<{ tokenPair: TokenPair; id: string }> {
     const tokenHash = this.hashToken(incomingToken);
 
-    // Mark the token as used (rotation – prevents replay attacks). Claim and read happen in one statement,
-    // so a token can never be redeemed twice, even concurrently.
-    const [claimed] = await db
-      .update(refreshTokens)
-      .set({ usedAt: new Date() })
-      .where(and(eq(refreshTokens.tokenHash, tokenHash), isNull(refreshTokens.usedAt)))
-      .returning();
-
-    if (!claimed) {
-      await this.handleUnclaimedToken(tokenHash);
-    }
-
-    // the login is over, however valid the token itself still is (e.g. the maximum age was lowered)
-    if (this.familyEnd(claimed.familyCreatedAt) < new Date()) {
-      await this.revokeFamily(claimed.familyId);
-      throw new Error("REFRESH_TOKEN_EXPIRED");
-    }
-
-    if (claimed.expiresAt < new Date()) {
-      await db.delete(refreshTokens).where(eq(refreshTokens.refreshTokenId, claimed.refreshTokenId));
-      throw new Error("REFRESH_TOKEN_EXPIRED");
-    }
-
-    const user = await this.userService.getUserById(claimed.userId);
+    const [owner] = await db
+      .select({ userId: refreshTokens.userId })
+      .from(refreshTokens)
+      .where(eq(refreshTokens.tokenHash, tokenHash))
+      .limit(1);
+    if (!owner) throw new Error("REFRESH_TOKEN_INVALID");
+    const user = await this.userService.getUserById(owner.userId);
     if (!user) throw new Error("UNKNOWN_USER");
-    const authorization = await this.authorizationService.getAuthorizationForUser(claimed.userId);
-    const tokenPair = await this.generateTokenPair(buildJwtClaims(user, authorization), {
-      familyId: claimed.familyId,
-      familyCreatedAt: claimed.familyCreatedAt,
+    const authorization = await this.authorizationService.getAuthorizationForUser(owner.userId);
+    const accessToken = await this.generateAccessToken(buildJwtClaims(user, authorization));
+
+    type Outcome = { rejection: RotationRejection } | { successor: { token: string; expiresAt: Date } };
+    const outcome = await db.transaction(async (tx): Promise<Outcome> => {
+      // concurrent rotations of the same token wait here, the second one then sees it used (within the grace period)
+      const [stored] = await tx.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash)).for("update");
+      if (!stored) return { rejection: { reason: "REFRESH_TOKEN_INVALID" } };
+
+      const rejection = await this.rejectRotation(stored, tx);
+      if (rejection) return { rejection };
+
+      await tx.update(refreshTokens).set({ usedAt: new Date() }).where(eq(refreshTokens.refreshTokenId, stored.refreshTokenId));
+      const successor = await this.issueRefreshToken(
+        stored.userId,
+        { familyId: stored.familyId, familyCreatedAt: stored.familyCreatedAt },
+        tx,
+      );
+      return { successor };
     });
 
-    return { tokenPair, id: claimed.userId };
+    if ("rejection" in outcome) {
+      const { reason, revoked } = outcome.rejection;
+      if (revoked) this.logger.warn(revoked, "Reuse of a rotated refresh token detected, all tokens of this login were revoked");
+      throw new Error(reason);
+    }
+
+    const { token: refreshToken, expiresAt: refreshTokenExpiresAt } = outcome.successor;
+    return { tokenPair: { accessToken, refreshToken, refreshTokenExpiresAt }, id: owner.userId };
   }
 
   /**
-   * Decides why a token could not be claimed: it is unknown, its login is over, it expired unused,
-   * or it was already used. A token that is used again after the grace period was most likely stolen, so its whole
-   * family is revoked – as long as the login lives, whatever the expiry of the rotated token itself.
-   * Always throws.
+   * Decides under the lock of the token whether it may be rotated: not when its login is over, when it expired
+   * unused, or when it was already used. A token that is used again after the grace period was most likely stolen,
+   * so its whole family is revoked – as long as the login lives, whatever the expiry of the rotated token itself.
+   * The revocations are part of the transaction and stay, the caller throws only after the commit.
+   * @returns undefined when the token may be rotated
    */
-  private async handleUnclaimedToken(tokenHash: string): Promise<never> {
-    const [stored] = await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash)).limit(1);
-
-    if (!stored) throw new Error("REFRESH_TOKEN_INVALID");
+  private async rejectRotation(stored: RefreshTokenRecord, tx: DbTransaction): Promise<RotationRejection | undefined> {
+    // the login is over, however valid the token itself still is (e.g. the maximum age was lowered)
     if (this.familyEnd(stored.familyCreatedAt) < new Date()) {
-      await this.revokeFamily(stored.familyId);
-      throw new Error("REFRESH_TOKEN_EXPIRED");
+      await this.revokeFamily(stored.familyId, tx);
+      return { reason: "REFRESH_TOKEN_EXPIRED" };
     }
-    if (!stored.usedAt && stored.expiresAt < new Date()) throw new Error("REFRESH_TOKEN_EXPIRED");
 
-    const usedAgoMs = stored.usedAt ? Date.now() - stored.usedAt.getTime() : Infinity;
-    if (usedAgoMs <= REFRESH_TOKEN_REUSE_GRACE_MS) throw new Error("REFRESH_TOKEN_INVALID");
+    if (stored.usedAt) {
+      if (Date.now() - stored.usedAt.getTime() <= REFRESH_TOKEN_REUSE_GRACE_MS) return { reason: "REFRESH_TOKEN_INVALID" };
 
-    await this.revokeFamily(stored.familyId);
-    this.logger.warn(
-      { userId: stored.userId, familyId: stored.familyId },
-      "Reuse of a rotated refresh token detected, all tokens of this login were revoked",
-    );
-    throw new Error("REFRESH_TOKEN_REUSED");
+      await this.revokeFamily(stored.familyId, tx);
+      return { reason: "REFRESH_TOKEN_REUSED", revoked: { userId: stored.userId, familyId: stored.familyId } };
+    }
+
+    if (stored.expiresAt < new Date()) {
+      await tx.delete(refreshTokens).where(eq(refreshTokens.refreshTokenId, stored.refreshTokenId));
+      return { reason: "REFRESH_TOKEN_EXPIRED" };
+    }
+
+    return undefined;
   }
 
   // ---------------------------------------------------------------------------

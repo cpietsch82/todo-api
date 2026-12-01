@@ -22,7 +22,8 @@ comments with live updates.
 **Authentication & Authorization**
 - **Jose** - signing and verifying JWT access tokens (HS256, only tokens issued by this API for this API are accepted)
 - **bcrypt** - password hashing
-- Opaque **refresh tokens**, stored hashed (SHA-256) in the `refresh_tokens` table and rotated on every use.
+- Opaque **refresh tokens**, stored hashed (SHA-256) in the `refresh_tokens` table and rotated on every use. A rotation
+  marks the old token and creates the new one in one transaction, so a failure in between leaves the old token usable.
   Presenting a rotated token again after a short grace period revokes the whole login (token family), and so does a
   logout. A login ends after a fixed maximum age (`REFRESH_TOKEN_FAMILY_MAX_AGE_MS`, 30 days), however often it is
   rotated. An hourly job removes expired tokens and every token of a login after its maximum age; rotated tokens are
