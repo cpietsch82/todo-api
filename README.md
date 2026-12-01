@@ -27,6 +27,8 @@ comments with live updates.
   logout. A login ends after a fixed maximum age (`REFRESH_TOKEN_FAMILY_MAX_AGE_MS`, 30 days), however often it is
   rotated. An hourly job removes expired tokens and every token of a login after its maximum age; rotated tokens are
   kept as long as their login lives, so their reuse is always detected.
+- The refresh token travels in the JSON body by default. A client that sends `X-Auth-Transport: cookie` gets it as an
+  HttpOnly cookie instead (see [Authentication](#authentication)).
 - Role/permission based access control (`user`, `admin`, `deployer`) stored in the database, plus per-list roles
   (`owner`, `editor`, `viewer`) for shared todo lists
 
@@ -114,7 +116,7 @@ All routes live under `/api`. Everything except the routes marked as public requ
 | `GET /health` | Health check including database state (public) |
 | `GET /version` | Name, version, stage and commit of the running API (public) |
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | Registration, login and token rotation (public) |
-| `POST /auth/logout` | Ends the login of the given refresh token, all its tokens included (needs no access token) |
+| `POST /auth/logout` | Ends the login of the given refresh token, all its tokens included (needs no access token); in cookie mode it also removes the cookie |
 | `/todos` | CRUD for todos, plus `GET /todos/:todoId/comments` (the discussion) and `GET /todos/:todoId/comments/events` (live updates as SSE) |
 | `/todo-comments` | Create, read, update and delete comments, including replies (`GET /todo-comments/:commentId/replies`) and `@mentions` |
 | `/todo-lists` | CRUD for todo lists, their todos, members, invitations and the transfer of ownership |
@@ -233,6 +235,15 @@ of `ExpressAPI` (`respondBadRequest`, `respondConflict`, ...).
   algorithm, issuer, audience, expiry and the structure of the claims are correct.
 - A missing, invalid or expired token means "not authenticated": public routes keep working, protected routes answer
   `401` with `WWW-Authenticate: Bearer error="invalid_token"`, which is the signal for a client to refresh.
+- **Refresh token as cookie (opt-in):** with the header `X-Auth-Transport: cookie`, register, login and refresh set the
+  refresh token as cookie `refresh_token` (`HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Secure` when the request
+  came in over https, which needs a correct `TRUST_PROXY` behind a proxy) and leave it out of the body. Refresh and
+  logout then read it from the cookie when the body has none. In this mode a refresh without a token answers `401`, a
+  logout `200` and it always removes the cookie. A failed refresh leaves the cookie alone, so a second tab that lost a
+  race does not log the user out.
+- Without the header nothing changes and a sent cookie is ignored, so the API and an older frontend can be deployed
+  separately. A site of another origin cannot use the cookie: the browser does not send it (`SameSite=Strict`), and
+  the custom header requires a CORS preflight that only `ALLOWED_ORIGINS` pass.
 
 ## Request Limits
 
