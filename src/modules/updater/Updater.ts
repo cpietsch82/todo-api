@@ -1,6 +1,6 @@
 import { logger } from "@/utils/logger";
 import { DeploymentService, RELEASE_TAG_PATTERN, type DeploymentResult } from "@/modules/admin/DeploymentService";
-import type { Deployment } from "@/modules/admin/schema/deployment.schema";
+import { TAG_MAX_LENGTH, type Deployment } from "@/modules/admin/schema/deployment.schema";
 import { DockerCompose, isSuccess, type CommandStep } from "./DockerCompose";
 import type { DeployEnvFile } from "./DeployEnvFile";
 
@@ -181,10 +181,31 @@ export class Updater {
   /**
    * Switches the api to the tag. When the new version does not start or does not become healthy, the previous version
    * is started again (rolled_back). The previous tag is stored with the operation.
+   * An unexpected error (e.g. deploy.env not writable) still returns the output of the commands run so far.
    */
   private async deploy(tag: string): Promise<DeploymentResult> {
     const transcript = new Transcript();
-    const previousTag = await this.deployEnv.readApiTag();
+    const readTag = await this.deployEnv.readApiTag();
+    // a tag written by hand can be longer than the column, then it is only part of the output
+    const previousTag = readTag !== undefined && readTag.length <= TAG_MAX_LENGTH ? readTag : undefined;
+    if (readTag !== previousTag) transcript.note(`The previous version ${readTag} is too long to be stored with the operation`);
+
+    try {
+      return await this.switchTo(tag, readTag, previousTag, transcript);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return { status: "failed", previousTag, output: transcript.toString(), error: message };
+    }
+  }
+
+  private async switchTo(
+    tag: string,
+    readTag: string | undefined,
+    previousTag: string | undefined,
+    transcript: Transcript,
+  ): Promise<DeploymentResult> {
+    // the line exactly as it is, the rollback puts it back whatever tag it holds (e.g. one written by hand)
+    const previousLine = await this.deployEnv.readApiLine();
 
     // pull first: a missing image or a login problem stops the deploy before the running api is touched
     const pull = transcript.add(await this.compose.pull(tag));
@@ -200,13 +221,14 @@ export class Updater {
     }
 
     const reason = health ? `${tag} did not become healthy: ${health.detail}` : describeFailure(up);
-    if (!previousTag) {
+    if (!readTag) {
       return { status: "failed", output: transcript.toString(), error: `${reason}. There is no previous version to roll back to` };
     }
 
-    transcript.note(`Rolling back to ${previousTag}`);
-    await this.deployEnv.writeApiTag(previousTag);
-    const rollbackUp = transcript.add(await this.compose.up(previousTag));
+    // the previous line of deploy.env comes back and compose starts the version it names
+    transcript.note(`Rolling back to ${readTag}`);
+    await this.deployEnv.restoreApiLine(previousLine);
+    const rollbackUp = transcript.add(await this.compose.up());
     const rollbackHealth = isSuccess(rollbackUp) ? await this.waitForHealthy(transcript) : undefined;
 
     if (rollbackHealth?.healthy) {
@@ -218,7 +240,7 @@ export class Updater {
       status: "failed",
       previousTag,
       output: transcript.toString(),
-      error: `${reason}. The rollback to ${previousTag} failed as well: ${rollbackReason}`,
+      error: `${reason}. The rollback to ${readTag} failed as well: ${rollbackReason}`,
     };
   }
 

@@ -9,6 +9,9 @@ export const deploymentActionEnum = pgEnum("deployment_action", ["pull", "deploy
 // queued -> running -> succeeded | failed | rolled_back (a deploy whose new version did not become healthy)
 export const deploymentStatusEnum = pgEnum("deployment_status", ["queued", "running", "succeeded", "failed", "rolled_back"]);
 
+// length of the tag columns; a tag written into deploy.env by hand can be longer and is then not stored
+export const TAG_MAX_LENGTH = 64;
+
 export const deployments = pgTable(
   "deployments",
   {
@@ -18,9 +21,9 @@ export const deployments = pgTable(
     action: deploymentActionEnum("action").notNull(),
     status: deploymentStatusEnum("status").default("queued").notNull(),
     // image tag of the api for pull and deploy, empty for restart
-    targetTag: varchar("target_tag", { length: 64 }),
+    targetTag: varchar("target_tag", { length: TAG_MAX_LENGTH }),
     // tag that ran before a deploy, set by the updater, used for the rollback
-    previousTag: varchar("previous_tag", { length: 64 }),
+    previousTag: varchar("previous_tag", { length: TAG_MAX_LENGTH }),
     // kept when the user is deleted, so the history stays complete
     requestedBy: uuid("requested_by").references(() => users.userId, { onDelete: "set null" }),
     // end of the command output (trimmed) and a short error message of a failed operation

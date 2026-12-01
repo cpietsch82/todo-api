@@ -127,10 +127,49 @@ describe("Updater", () => {
       expect(result).toMatchObject({ status: "rolled_back", previousTag: "0.0.1" });
       expect(result?.error).toBe("0.0.3 did not become healthy: the container is unhealthy");
       expect(docker.composeCommands()).toEqual(["pull api", "up -d --no-deps api", "up -d --no-deps api"]);
-      expect(docker.calls.filter((call) => call.args.includes("up")).map((call) => call.apiTag)).toEqual(["0.0.3", "0.0.1"]);
+      // the rollback starts the version of the restored deploy.env, no tag of its own
+      expect(docker.calls.filter((call) => call.args.includes("up")).map((call) => call.apiTag)).toEqual(["0.0.3", undefined]);
       expect(docker.runningTag).toBe("0.0.1");
       expect(await deployEnv.readApiTag()).toBe("0.0.1");
       expect(result?.output).toContain("Rolling back to 0.0.1");
+    });
+
+    it.each([
+      ["a tag written by hand", "API_IMAGE_TAG=latest", "latest"],
+      ["a tag with a prefix in quotes", 'API_IMAGE_TAG="v0.2.1"', "v0.2.1"],
+      ["a release candidate", "API_IMAGE_TAG=0.3.0-rc1", "0.3.0-rc1"],
+    ])("should roll back to %s and put the line of deploy.env back exactly", async (_name, line, tag) => {
+      fs.writeFileSync(deployEnv.path, `${line}\nUPDATER_IMAGE_TAG=0.0.4\n`);
+      docker.runningTag = tag;
+      docker.unhealthyTags.add("0.0.3");
+
+      const result = await run("deploy", "0.0.3");
+
+      expect(result).toMatchObject({ status: "rolled_back", previousTag: tag });
+      expect(docker.runningTag).toBe(tag);
+      expect(fs.readFileSync(deployEnv.path, "utf8")).toBe(`${line}\nUPDATER_IMAGE_TAG=0.0.4\n`);
+    });
+
+    it("should keep the output and the previous version when the rollback breaks off with an error", async () => {
+      docker.unhealthyTags.add("0.0.3");
+      vi.spyOn(deployEnv, "restoreApiLine").mockRejectedValue(new Error("no space left on device"));
+
+      const result = await run("deploy", "0.0.3");
+
+      expect(result).toMatchObject({ status: "failed", previousTag: "0.0.1" });
+      expect(result?.error).toContain("no space left on device");
+      expect(result?.output).toContain("Rolling back to 0.0.1");
+      expect(result?.output).toContain("started 0.0.3");
+    });
+
+    it("should finish the operation when the previous tag is too long to be stored", async () => {
+      const longTag = "a".repeat(80);
+      fs.writeFileSync(deployEnv.path, `API_IMAGE_TAG=${longTag}\n`);
+
+      const result = await run("deploy", "0.0.3");
+
+      expect(result).toMatchObject({ status: "succeeded", previousTag: null });
+      expect(result?.output).toContain(longTag);
     });
 
     it("should roll back when the new container stops right after the start", async () => {
