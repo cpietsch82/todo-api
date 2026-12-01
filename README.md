@@ -177,6 +177,10 @@ access to the docker socket. It runs fixed `docker compose` commands for the ser
 shell. Only released versions (`1.2.3`) can be pulled or deployed, and only one operation can be queued or running
 at a time.
 
+A deploy that does not become healthy is rolled back: the updater puts the previous `API_IMAGE_TAG` line of
+`deploy.env` back exactly as it was (also a tag written by hand, e.g. `latest`) and starts the API from it. When it
+changes `deploy.env`, the file keeps its owner and mode, so it stays editable on the host without `sudo`.
+
 | Route | Permission | Description |
 |---|---|---|
 | `GET /api/admin/version` | `admin:docker:status` | Version of the running API |
