@@ -137,6 +137,10 @@ A todo either belongs to a list or only to its creator. All access rules live in
   Limits against abuse (lists per user, todos per list, members, open invitations) are defined in
   `src/modules/todo-lists/limits.ts`.
 - The discussion of a todo is moderated by the list owner (or the creator of a todo without list) and admins.
+- A todo that leaves its list (the list is deleted, or the todo is taken out) goes back to its creator, but only to a
+  creator who is still in the list. A former member would get the discussion that went on without them: their todos
+  are deleted with the list and cannot be taken out (409), like the todos of deleted users. Moving them into another
+  list stays possible.
 
 ### Roles and permissions
 
