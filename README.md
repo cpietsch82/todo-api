@@ -23,7 +23,8 @@ comments with live updates.
 - **Jose** - signing and verifying JWT access tokens (HS256, only tokens issued by this API for this API are accepted)
 - **bcrypt** - password hashing
 - Opaque **refresh tokens**, stored hashed (SHA-256) in the `refresh_tokens` table and rotated on every use.
-  Presenting a rotated token again after a short grace period revokes the whole login (token family). An hourly job
+  Presenting a rotated token again after a short grace period revokes the whole login (token family), and so does a
+  logout. An hourly job
   removes expired tokens and used ones older than 24 hours.
 - Role/permission based access control (`user`, `admin`, `deployer`) stored in the database, plus per-list roles
   (`owner`, `editor`, `viewer`) for shared todo lists
@@ -112,7 +113,7 @@ All routes live under `/api`. Everything except the routes marked as public requ
 | `GET /health` | Health check including database state (public) |
 | `GET /version` | Name, version, stage and commit of the running API (public) |
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | Registration, login and token rotation (public) |
-| `POST /auth/logout` | Revokes the given refresh token (needs no access token) |
+| `POST /auth/logout` | Ends the login of the given refresh token, all its tokens included (needs no access token) |
 | `/todos` | CRUD for todos, plus `GET /todos/:todoId/comments` (the discussion) and `GET /todos/:todoId/comments/events` (live updates as SSE) |
 | `/todo-comments` | Create, read, update and delete comments, including replies (`GET /todo-comments/:commentId/replies`) and `@mentions` |
 | `/todo-lists` | CRUD for todo lists, their todos, members, invitations and the transfer of ownership |

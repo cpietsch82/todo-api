@@ -194,6 +194,54 @@ describe("TokenService refresh tokens", () => {
     it("should not fail for an unknown token", async () => {
       await expect(service.revokeRefreshToken("unknown-token")).resolves.toBeUndefined();
     });
+
+    it("should revoke every token of the login", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const { tokenPair } = await service.rotateRefreshToken(token);
+
+      await service.revokeRefreshToken(tokenPair.refreshToken);
+
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
+    });
+
+    it("should not revoke other logins of the same user or tokens of other users", async () => {
+      const otherLogin = await service.generateRefreshToken(testUser.userId);
+      const otherUser = await generateUser();
+      const otherUserToken = await service.generateRefreshToken(otherUser.userId);
+      const token = await service.generateRefreshToken(testUser.userId);
+
+      await service.revokeRefreshToken(token);
+
+      expect(await getByToken(otherLogin)).toBeDefined();
+      expect(await getByToken(otherUserToken)).toBeDefined();
+    });
+
+    it("should revoke the login and warn when a rotated token is used to log out", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const { tokenPair } = await service.rotateRefreshToken(token);
+      const { familyId } = await getByToken(token);
+      await markUsedAgo(token, REFRESH_TOKEN_REUSE_GRACE_MS + 1000);
+      const warn = vi.spyOn(logger, "warn");
+
+      await service.revokeRefreshToken(token);
+
+      expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: testUser.userId, familyId }),
+        expect.stringContaining("Logout with a rotated refresh token"),
+      );
+    });
+
+    it("should revoke the login without a warning when the token was rotated within the grace period", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const { tokenPair } = await service.rotateRefreshToken(token);
+      const warn = vi.spyOn(logger, "warn");
+
+      await service.revokeRefreshToken(token);
+
+      expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
+      expect(warn).not.toHaveBeenCalled();
+    });
   });
 
   describe("revokeAllRefreshTokensForUser", () => {

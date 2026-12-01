@@ -229,8 +229,27 @@ class TokenService extends BaseModule {
   // Revocation
   // ---------------------------------------------------------------------------
 
+  /**
+   * Logout: ends the whole login of the given token, not only the token. Otherwise a thief could log out with a
+   * stolen, already rotated token and so remove the evidence that reveals the theft, while keeping the new token.
+   * A logout with a token that was rotated before the grace period is reported like a reuse.
+   */
   async revokeRefreshToken(token: string): Promise<void> {
-    await db.delete(refreshTokens).where(eq(refreshTokens.tokenHash, this.hashToken(token)));
+    const [stored] = await db
+      .select()
+      .from(refreshTokens)
+      .where(eq(refreshTokens.tokenHash, this.hashToken(token)))
+      .limit(1);
+    if (!stored) return;
+
+    await this.revokeFamily(stored.familyId);
+
+    if (stored.usedAt && Date.now() - stored.usedAt.getTime() > REFRESH_TOKEN_REUSE_GRACE_MS) {
+      this.logger.warn(
+        { userId: stored.userId, familyId: stored.familyId },
+        "Logout with a rotated refresh token, all tokens of this login were revoked",
+      );
+    }
   }
 
   async revokeAllRefreshTokensForUser(id: string): Promise<void> {

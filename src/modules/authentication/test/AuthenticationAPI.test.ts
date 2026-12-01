@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { refreshTokens } from "../schema/authentication.schema";
+import { REFRESH_TOKEN_REUSE_GRACE_MS } from "../TokenService";
 
 const VALID_REGISTER_PAYLOAD = {
   email: "john.doe@example.com",
@@ -412,6 +413,24 @@ describe("AuthAPI", () => {
       const response = await request(server).post("/api/auth/logout").send({ refreshToken: "unknown-token" });
 
       expect(response.status).toBe(200);
+    });
+
+    it("should end the session of a thief who logs out with the rotated token", async () => {
+      const registerResponse = await request(server).post("/api/auth/register").send(VALID_REGISTER_PAYLOAD);
+      const stolen = registerResponse.body.refreshToken;
+      // the thief rotates the stolen token and keeps the new one
+      const thiefResponse = await request(server).post("/api/auth/refresh").send({ refreshToken: stolen });
+      const thiefToken = thiefResponse.body.refreshToken;
+      await db
+        .update(refreshTokens)
+        .set({ usedAt: new Date(Date.now() - REFRESH_TOKEN_REUSE_GRACE_MS - 1000) })
+        .where(eq(refreshTokens.tokenHash, crypto.createHash("sha256").update(stolen).digest("hex")));
+
+      // logging out with the rotated token used to remove only its row, the evidence of the theft
+      const logoutResponse = await request(server).post("/api/auth/logout").send({ refreshToken: stolen });
+
+      expect(logoutResponse.status).toBe(200);
+      expect((await request(server).post("/api/auth/refresh").send({ refreshToken: thiefToken })).status).toBe(401);
     });
 
     it("should return 400 when refreshToken is missing from the body", async () => {
