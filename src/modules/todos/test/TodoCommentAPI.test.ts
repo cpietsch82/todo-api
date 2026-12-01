@@ -8,6 +8,7 @@ import { User, Todo } from "@/db/schema";
 import { createAuthHeader, generateTodo, generateTodoComment, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import { db } from "@/db";
+import { eq } from "drizzle-orm";
 import { todoComments } from "@modules/todos/schema/todo.comment.schema";
 
 describe("TodoCommentAPI", () => {
@@ -310,6 +311,33 @@ describe("TodoCommentAPI", () => {
       expect(response.status).toBe(200);
       expect(response.body.commentId).toBe(existing.commentId);
       expect(response.body.comment).toBe("Updated comment");
+    });
+
+    it("should not let an admin change the comment of someone else, it would stand under their name", async () => {
+      const admin = await generateUser();
+      const existing = await generateTodoComment(testTodo.todoId, testUser.userId, { comment: "Original comment" });
+
+      const response = await request(server)
+        .patch(`/api/todo-comments/${existing.commentId}`)
+        .set(await createAuthHeader(admin, { role: "admin" }))
+        .send({ updates: { comment: "Words the author never wrote" } });
+
+      expect(response.status).toBe(403);
+      const [stored] = await db.select().from(todoComments).where(eq(todoComments.commentId, existing.commentId));
+      expect(stored.comment).toBe("Original comment");
+    });
+
+    it("should let an admin change their own comment", async () => {
+      const admin = await generateUser();
+      const own = await generateTodoComment(testTodo.todoId, admin.userId, { comment: "Admin note" });
+
+      const response = await request(server)
+        .patch(`/api/todo-comments/${own.commentId}`)
+        .set(await createAuthHeader(admin, { role: "admin" }))
+        .send({ updates: { comment: "Corrected admin note" } });
+
+      expect(response.status).toBe(200);
+      expect(response.body.comment).toBe("Corrected admin note");
     });
 
     it("should reject an update with an empty comment text", async () => {

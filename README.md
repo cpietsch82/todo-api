@@ -137,7 +137,8 @@ A todo either belongs to a list or only to its creator. All access rules live in
 - Lists are shared by invitation (only the owner invites), members can leave, and the owner can transfer the list.
   Limits against abuse (lists per user, todos per list, members, open invitations) are defined in
   `src/modules/todo-lists/limits.ts`.
-- The discussion of a todo is moderated by the list owner (or the creator of a todo without list) and admins.
+- The discussion of a todo is moderated by the list owner (or the creator of a todo without list) and admins:
+  they can remove comments (a placeholder stays visible). Only the author can change a comment, admins included.
 - A todo that leaves its list (the list is deleted, or the todo is taken out) goes back to its creator, but only to a
   creator who is still in the list. A former member would get the discussion that went on without them: their todos
   are deleted with the list and cannot be taken out (409), like the todos of deleted users. Moving them into another

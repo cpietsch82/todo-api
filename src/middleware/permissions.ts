@@ -319,17 +319,16 @@ export function requireTodoCommentDeleteAccess(
 }
 
 /**
- * Requires the right to change the comment of the route: its author (or an admin) who can still see the todo, so a
- * removed member cannot change what the list reads anymore.
+ * Requires the right to change the comment of the route: only its author, and only while they can still see the todo,
+ * so a removed member cannot change what the list reads anymore. Not even an admin: the changed text would stand under
+ * the name of the author. Moderators (admins included) remove comments instead, which leaves a visible placeholder.
  */
 export function requireTodoCommentEditAccess(
   todoCommentService: TodoCommentService = resolveModule(TodoCommentService),
   todoService: TodoService = resolveModule(TodoService),
 ): RequestHandler {
   return createTodoCommentCheck(
-    async (comment, todo, user) =>
-      (hasPermission(user.permissions, "admin:all") || comment.userId === user.id) &&
-      (await todoService.canAccessTodo(todo, user)),
+    async (comment, todo, user) => comment.userId === user.id && (await todoService.canAccessTodo(todo, user)),
     "Only the author with access to the todo may change a comment",
     todoCommentService,
     todoService,
