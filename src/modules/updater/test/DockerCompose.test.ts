@@ -1,5 +1,6 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import fs from "node:fs";
+import fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { DockerCompose } from "@modules/updater/DockerCompose";
@@ -119,6 +120,91 @@ describe("DeployEnvFile", () => {
     await file().writeApiTag("0.0.3");
 
     expect(fs.readFileSync(path.join(directory, "deploy.env"), "utf8")).toBe("UPDATER_IMAGE_TAG=0.0.4\nAPI_IMAGE_TAG=0.0.3\n");
+  });
+
+  it("should keep the mode of the file, the updater writes it as root", async () => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-env-"));
+    const envPath = path.join(directory, "deploy.env");
+    fs.writeFileSync(envPath, "API_IMAGE_TAG=0.0.1\n");
+    fs.chmodSync(envPath, 0o640);
+
+    await file().writeApiTag("0.0.3");
+
+    expect(fs.statSync(envPath).mode & 0o777).toBe(0o640);
+  });
+
+  it("should give the file back to its owner instead of leaving it to root", async () => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-env-"));
+    const envPath = path.join(directory, "deploy.env");
+    fs.writeFileSync(envPath, "API_IMAGE_TAG=0.0.1\n");
+    const { uid, gid } = fs.statSync(envPath);
+    const chown = vi.spyOn(fsPromises, "chown");
+
+    try {
+      await file().writeApiTag("0.0.3");
+
+      expect(chown).toHaveBeenCalledWith(`${envPath}.tmp`, uid, gid);
+    } finally {
+      chown.mockRestore();
+    }
+  });
+
+  it("should still write the file when it may not change the owner (updater without root)", async () => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-env-"));
+    const envPath = path.join(directory, "deploy.env");
+    fs.writeFileSync(envPath, "API_IMAGE_TAG=0.0.1\n");
+    const chown = vi
+      .spyOn(fsPromises, "chown")
+      .mockRejectedValue(Object.assign(new Error("operation not permitted"), { code: "EPERM" }));
+
+    try {
+      await file().writeApiTag("0.0.3");
+
+      expect(fs.readFileSync(envPath, "utf8")).toBe("API_IMAGE_TAG=0.0.3\n");
+    } finally {
+      chown.mockRestore();
+    }
+  });
+
+  it("should read the api line as it is, quotes included", async () => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-env-"));
+    fs.writeFileSync(path.join(directory, "deploy.env"), 'UPDATER_IMAGE_TAG=0.0.4\nAPI_IMAGE_TAG="v0.2.1"\n');
+
+    expect(await file().readApiLine()).toBe('API_IMAGE_TAG="v0.2.1"');
+    fs.writeFileSync(path.join(directory, "deploy.env"), "UPDATER_IMAGE_TAG=0.0.4\n");
+    expect(await file().readApiLine()).toBeUndefined();
+  });
+
+  it("should put back a line it read before, also one with a tag that is no release", async () => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-env-"));
+    const envPath = path.join(directory, "deploy.env");
+    fs.writeFileSync(envPath, '# versions\nAPI_IMAGE_TAG="v0.2.1"\nUPDATER_IMAGE_TAG=0.0.4\n');
+    const line = await file().readApiLine();
+    await file().writeApiTag("0.0.3");
+
+    await file().restoreApiLine(line);
+
+    expect(fs.readFileSync(envPath, "utf8")).toBe('# versions\nAPI_IMAGE_TAG="v0.2.1"\nUPDATER_IMAGE_TAG=0.0.4\n');
+  });
+
+  it("should remove the api line again when there was none", async () => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-env-"));
+    const envPath = path.join(directory, "deploy.env");
+    fs.writeFileSync(envPath, "UPDATER_IMAGE_TAG=0.0.4\n");
+    await file().writeApiTag("0.0.3");
+
+    await file().restoreApiLine(undefined);
+
+    expect(fs.readFileSync(envPath, "utf8")).toBe("UPDATER_IMAGE_TAG=0.0.4\n");
+  });
+
+  it("should refuse to restore anything but a single api line", async () => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "deploy-env-"));
+    fs.writeFileSync(path.join(directory, "deploy.env"), "API_IMAGE_TAG=0.0.1\n");
+
+    await expect(file().restoreApiLine("UPDATER_IMAGE_TAG=9.9.9")).rejects.toThrow("Refusing to restore");
+    await expect(file().restoreApiLine("API_IMAGE_TAG=0.0.1\nEVIL=1")).rejects.toThrow("Refusing to restore");
+    expect(fs.readFileSync(path.join(directory, "deploy.env"), "utf8")).toBe("API_IMAGE_TAG=0.0.1\n");
   });
 
   it("should refuse to write an invalid tag", async () => {
