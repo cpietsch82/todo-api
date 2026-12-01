@@ -3,7 +3,7 @@ import request from "supertest";
 import type { Server } from "node:http";
 import { UserAPI } from "@modules/users/UserAPI";
 import UserService from "@modules/users/UserService";
-import { User } from "@/db/schema";
+import { User, users } from "@/db/schema";
 import { createAuthHeader, generateTodo, generateTodoComment, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import { eq } from "drizzle-orm";
@@ -154,6 +154,48 @@ describe("UserAPI", () => {
       expect(response.status).toBe(200);
       expect(response.body.username).toBe("updateduser");
       expect(response.body.email).toBe(testUser.email);
+    });
+
+    it("should answer an update without changes with the unchanged user instead of an error", async () => {
+      const response = await request(server)
+        .patch(`/api/users/${testUser.userId}`)
+        .set(await createAuthHeader(testUser))
+        .send({ updates: {} });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ userId: testUser.userId, username: testUser.username, email: testUser.email });
+    });
+
+    it("should move updatedAt forward with every update", async () => {
+      const past = new Date("2026-01-01T00:00:00.000Z");
+      await db.update(users).set({ updatedAt: past }).where(eq(users.userId, testUser.userId));
+
+      const response = await request(server)
+        .patch(`/api/users/${testUser.userId}`)
+        .set(await createAuthHeader(testUser))
+        .send({ updates: { firstName: "Max" } });
+
+      expect(response.status).toBe(200);
+      expect(new Date(response.body.updatedAt).getTime()).toBeGreaterThan(past.getTime());
+      const [stored] = await db.select().from(users).where(eq(users.userId, testUser.userId));
+      expect(stored.updatedAt.getTime()).toBeGreaterThan(past.getTime());
+    });
+
+    it("should answer 404 when the user was deleted between the check and the update", async () => {
+      const header = await createAuthHeader(testUser);
+      const getUserById = vi.spyOn(UserService.prototype, "getUserById").mockResolvedValue(testUser);
+      await db.delete(users).where(eq(users.userId, testUser.userId));
+
+      try {
+        const response = await request(server)
+          .patch(`/api/users/${testUser.userId}`)
+          .set(header)
+          .send({ updates: { firstName: "Max" } });
+
+        expect(response.status).toBe(404);
+      } finally {
+        getUserById.mockRestore();
+      }
     });
 
     it("should return 404 when updating a non-existent user", async () => {

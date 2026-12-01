@@ -24,8 +24,16 @@ export class UserService extends BaseModule {
     return user;
   }
 
-  async updateUser(userId: string, updateData: UpdateUser): Promise<User> {
-    const [user] = await db.update(users).set(updateData).where(eq(users.userId, userId)).returning();
+  /**
+   * Updates a user. updatedAt is always set, so an update without changes is no error either (like for todos and lists).
+   * @returns undefined when the user does not exist (anymore)
+   */
+  async updateUser(userId: string, updateData: UpdateUser): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(users.userId, userId))
+      .returning();
 
     return user;
   }
