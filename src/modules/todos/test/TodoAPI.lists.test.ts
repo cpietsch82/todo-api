@@ -64,6 +64,11 @@ describe("TodoAPI with lists", () => {
       .set(await createAuthHeader(user))
       .send({ todoRecord });
 
+  const remove = async (user: User, todoId: string) =>
+    request(server)
+      .delete(`/api/todos/${todoId}`)
+      .set(await createAuthHeader(user));
+
   const patch = async (user: User, todoId: string, updates: object) =>
     request(server)
       .patch(`/api/todos/${todoId}`)
@@ -491,6 +496,40 @@ describe("TodoAPI with lists", () => {
       expect(response.status).toBe(409);
       expect(response.text).toBe("The list changed meanwhile, please try again");
       expect(await todoById(todo.todoId)).toMatchObject({ listId: second.listId, title: todo.title });
+    });
+
+    it("should refuse a deletion when the todo was moved into another list meanwhile", async () => {
+      const foreign = await createList(stranger.userId, "Fremd");
+      const todo = await generateTodo(owner.userId, { listId: list.listId });
+      // the access check saw the todo in the list of the owner, meanwhile it went into a list the owner cannot use
+      vi.spyOn(TodoService.prototype, "getTodoById").mockResolvedValue({ ...todo });
+      await db.update(todos).set({ listId: foreign.listId }).where(eq(todos.todoId, todo.todoId));
+
+      const response = await remove(owner, todo.todoId);
+
+      expect(response.status).toBe(409);
+      expect(response.text).toBe("The list changed meanwhile, please try again");
+      expect(await todoById(todo.todoId)).toBeDefined();
+    });
+
+    it("should refuse a deletion when the editor lost the role meanwhile", async () => {
+      const todo = await generateTodo(editor.userId, { listId: list.listId });
+      await db.delete(todoListMembers).where(eq(todoListMembers.userId, editor.userId));
+      staleRoleBeforeTheLock("editor");
+
+      const response = await remove(editor, todo.todoId);
+
+      expect(response.status).toBe(403);
+      expect(await todoById(todo.todoId)).toBeDefined();
+    });
+
+    it("should still delete when nothing changed between the check and the write", async () => {
+      const todo = await generateTodo(editor.userId, { listId: list.listId });
+
+      const response = await remove(editor, todo.todoId);
+
+      expect(response.status).toBe(200);
+      expect(await todoById(todo.todoId)).toBeUndefined();
     });
 
     it("should refuse a change when the editor lost the role meanwhile", async () => {
