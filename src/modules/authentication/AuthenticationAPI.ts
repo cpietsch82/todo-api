@@ -1,17 +1,43 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
+import cookieParser from "cookie-parser";
 import { APIModule } from "../core/APIModule";
 import { AuthenticationService } from "./AuthenticationService";
 import { TypedRequestBody } from "../express/Express";
 import { validateBody } from "@/middleware/validate";
-import { RegisterBody, registerSchema, loginSchema, LoginBody, refreshSchema, RefreshBody } from "./schema/authentication.schema";
+import {
+  RegisterBody,
+  registerSchema,
+  loginSchema,
+  LoginBody,
+  refreshSchema,
+  RefreshBody,
+  cookieModeRefreshSchema,
+} from "./schema/authentication.schema";
 import TokenService, { TokenPair } from "./TokenService";
-import { setRefreshTokenCookie, wantsCookieTransport } from "./refreshTokenCookie";
+import {
+  clearRefreshTokenCookie,
+  readRefreshTokenCookie,
+  setRefreshTokenCookie,
+  wantsCookieTransport,
+} from "./refreshTokenCookie";
+import { HttpError } from "@/utils/HttpError";
 import {
   createLoginAccountRateLimiter,
   createLoginRateLimiter,
   createRegisterRateLimiter,
   createTokenRateLimiter,
 } from "@/middleware/rateLimit";
+
+/** the body has to contain the refresh token, unless the client sends it as cookie */
+function validateRefreshBody(req: Request, res: Response, next: NextFunction) {
+  return validateBody(wantsCookieTransport(req) ? cookieModeRefreshSchema : refreshSchema)(req, res, next);
+}
+
+/** the refresh token of the body, in cookie mode the one of the cookie when the body has none */
+function incomingRefreshToken(req: TypedRequestBody<RefreshBody>): string | undefined {
+  if (req.body.refreshToken) return req.body.refreshToken;
+  return wantsCookieTransport(req) ? readRefreshTokenCookie(req) : undefined;
+}
 
 export class AuthenticationAPI extends APIModule {
   protected authenticationService: AuthenticationService;
@@ -25,6 +51,8 @@ export class AuthenticationAPI extends APIModule {
   }
 
   protected initializeRoutes(): void {
+    // only the authentication routes read cookies (the refresh token), no secret: the token itself is random
+    this.router.use(cookieParser());
     this.router.post("/register", createRegisterRateLimiter(), validateBody(registerSchema), this.register.bind(this));
     // the limit per account comes after the validation, because it counts by the normalized e-mail
     this.router.post(
@@ -34,10 +62,10 @@ export class AuthenticationAPI extends APIModule {
       createLoginAccountRateLimiter(),
       this.login.bind(this),
     );
-    this.router.post("/refresh", createTokenRateLimiter(), validateBody(refreshSchema), this.refresh.bind(this));
+    this.router.post("/refresh", createTokenRateLimiter(), validateRefreshBody, this.refresh.bind(this));
     // logout needs no access token: the refresh token itself proves that the client may revoke it,
     // so a client with an expired access token can still end its session on the server
-    this.router.post("/logout", createTokenRateLimiter(), validateBody(refreshSchema), this.logout.bind(this));
+    this.router.post("/logout", createTokenRateLimiter(), validateRefreshBody, this.logout.bind(this));
   }
 
   private async checkMe(req: TypedRequestBody<{ user: object }>, res: Response) {
@@ -85,7 +113,9 @@ export class AuthenticationAPI extends APIModule {
    * Refresh token
    */
   private async refresh(req: TypedRequestBody<RefreshBody>, res: Response) {
-    const { refreshToken } = req.body;
+    const refreshToken = incomingRefreshToken(req);
+    // in cookie mode a missing cookie only means: not logged in
+    if (!refreshToken) throw HttpError.unauthorized("Invalid refresh token");
 
     const tokenPair = await this.authenticationService.rotateRefreshToken(refreshToken);
     this.sendTokens(req, res, 200, tokenPair);
@@ -95,8 +125,9 @@ export class AuthenticationAPI extends APIModule {
    * Logout
    */
   private async logout(req: TypedRequestBody<RefreshBody>, res: Response) {
-    const { refreshToken } = req.body;
+    const refreshToken = incomingRefreshToken(req);
     if (refreshToken) await this.authenticationService.revokeRefreshToken(refreshToken);
+    if (wantsCookieTransport(req)) clearRefreshTokenCookie(req, res);
     res.json({ message: "Logged out successfully" });
   }
 }

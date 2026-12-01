@@ -8,6 +8,7 @@ import { db } from "@/db";
 import env from "../../../../env";
 import { AuthenticationAPI } from "../AuthenticationAPI";
 import { refreshTokens } from "../schema/authentication.schema";
+import { REFRESH_TOKEN_REUSE_GRACE_MS } from "../TokenService";
 import { configureTrustProxy } from "@modules/express/Express";
 import { getTestApp, getTestServer } from "@tests/integration.setup";
 
@@ -159,6 +160,134 @@ describe("AuthAPI refresh token cookie", () => {
 
       expect(response.status).toBe(200);
       expect(maxAgeOf(refreshCookieLine(response)!)).toBeLessThanOrEqual(oneHour / 1000);
+    });
+  });
+
+  describe("taking the refresh token from the cookie", () => {
+    const getRow = async (token: string) =>
+      (await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, hash(token))))[0];
+
+    /** a login in cookie mode, returns the token of its cookie */
+    async function cookieLogin(): Promise<string> {
+      return tokenOf(refreshCookieLine(await register(COOKIE_MODE))!);
+    }
+
+    const refreshWithCookie = (token: string, headers: Record<string, string> = COOKIE_MODE) =>
+      request(server).post("/api/auth/refresh").set(headers).set("Cookie", `refresh_token=${token}`).send({});
+
+    const logoutWithCookie = (token: string, headers: Record<string, string> = COOKIE_MODE) =>
+      request(server).post("/api/auth/logout").set(headers).set("Cookie", `refresh_token=${token}`).send({});
+
+    function expectClearedCookie(response: request.Response) {
+      const line = refreshCookieLine(response);
+      expect(line).toBeDefined();
+      expect(tokenOf(line!)).toBe("");
+      expect(line).toContain("Path=/api/auth");
+      expect(line).toContain("Expires=Thu, 01 Jan 1970");
+    }
+
+    it("refresh with the header rotates the token of the cookie", async () => {
+      const token = await cookieLogin();
+
+      const response = await refreshWithCookie(token);
+
+      expect(response.status).toBe(200);
+      expect(response.body.accessToken).toEqual(expect.any(String));
+      expect(response.body.refreshToken).toBeUndefined();
+      const newToken = tokenOf(refreshCookieLine(response)!);
+      expect(newToken).not.toBe(token);
+
+      // the old cookie is used up, presenting it again after the grace period is a reuse
+      await db
+        .update(refreshTokens)
+        .set({ usedAt: new Date(Date.now() - REFRESH_TOKEN_REUSE_GRACE_MS - 1000) })
+        .where(eq(refreshTokens.tokenHash, hash(token)));
+      expect((await refreshWithCookie(token)).status).toBe(401);
+    });
+
+    it("refresh with the header but without a cookie answers 401", async () => {
+      const response = await request(server).post("/api/auth/refresh").set(COOKIE_MODE).send({});
+
+      expect(response.status).toBe(401);
+    });
+
+    it("refresh without the header ignores the cookie and stays a validation error", async () => {
+      const token = await cookieLogin();
+
+      const response = await refreshWithCookie(token, {});
+
+      expect(response.status).toBe(400);
+      expect((await getRow(token)).usedAt).toBeNull();
+    });
+
+    it("prefers the token of the body over the cookie", async () => {
+      const cookieToken = await cookieLogin();
+      const bodyToken = (await login()).body.refreshToken;
+
+      const response = await request(server)
+        .post("/api/auth/refresh")
+        .set(COOKIE_MODE)
+        .set("Cookie", `refresh_token=${cookieToken}`)
+        .send({ refreshToken: bodyToken });
+
+      expect(response.status).toBe(200);
+      expect((await getRow(bodyToken)).usedAt).not.toBeNull();
+      expect((await getRow(cookieToken)).usedAt).toBeNull();
+    });
+
+    it("treats a cookie that is no plain token like a missing one", async () => {
+      await cookieLogin();
+
+      // cookie-parser turns values with the prefix j: into objects
+      const jsonCookie = await refreshWithCookie(encodeURIComponent('j:{"a":1}'));
+      const longCookie = await refreshWithCookie("a".repeat(300));
+
+      expect(jsonCookie.status).toBe(401);
+      expect(longCookie.status).toBe(401);
+    });
+
+    it("a failed refresh neither sets nor removes the cookie", async () => {
+      const response = await refreshWithCookie("unknown");
+
+      expect(response.status).toBe(401);
+      expect(response.headers["set-cookie"]).toBeUndefined();
+    });
+
+    it("logout with the header revokes the login of the cookie and removes the cookie", async () => {
+      const token = await cookieLogin();
+      const { familyId } = await getRow(token);
+
+      const response = await logoutWithCookie(token);
+
+      expect(response.status).toBe(200);
+      expectClearedCookie(response);
+      expect(await db.select().from(refreshTokens).where(eq(refreshTokens.familyId, familyId))).toHaveLength(0);
+    });
+
+    it("logout with the header but without a cookie still answers 200 and removes the cookie", async () => {
+      const response = await request(server).post("/api/auth/logout").set(COOKIE_MODE).send({});
+
+      expect(response.status).toBe(200);
+      expectClearedCookie(response);
+    });
+
+    it("logout with the header and an unknown or broken cookie answers 200 and removes the cookie", async () => {
+      const unknown = await logoutWithCookie("unknown");
+      const broken = await logoutWithCookie(encodeURIComponent('j:{"a":1}'));
+
+      expect(unknown.status).toBe(200);
+      expectClearedCookie(unknown);
+      expect(broken.status).toBe(200);
+      expectClearedCookie(broken);
+    });
+
+    it("logout without the header ignores the cookie and stays a validation error", async () => {
+      const token = await cookieLogin();
+
+      const response = await logoutWithCookie(token, {});
+
+      expect(response.status).toBe(400);
+      expect(await getRow(token)).toBeDefined();
     });
   });
 });

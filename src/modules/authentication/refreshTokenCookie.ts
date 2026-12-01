@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { refreshSchema } from "./schema/authentication.schema";
 
 /**
  * The refresh token as HttpOnly cookie. A client asks for it with the header X-Auth-Transport: cookie, every other
@@ -25,5 +26,25 @@ export function setRefreshTokenCookie(req: Request, res: Response, token: string
     path: REFRESH_TOKEN_COOKIE_PATH,
     secure: req.secure,
     maxAge: Math.max(0, expiresAt.getTime() - Date.now()),
+  });
+}
+
+/**
+ * The refresh token of the cookie. Anything that is no plain token (e.g. a value that cookie-parser turned into an
+ * object, or one longer than any token) counts as no token.
+ */
+export function readRefreshTokenCookie(req: Request): string | undefined {
+  const value: unknown = req.cookies?.[REFRESH_TOKEN_COOKIE];
+  const parsed = refreshSchema.shape.refreshToken.safeParse(value);
+  return parsed.success && parsed.data.length > 0 ? parsed.data : undefined;
+}
+
+/** removes the cookie, the attributes have to be the same as when it was set */
+export function clearRefreshTokenCookie(req: Request, res: Response): void {
+  res.clearCookie(REFRESH_TOKEN_COOKIE, {
+    httpOnly: true,
+    sameSite: "strict",
+    path: REFRESH_TOKEN_COOKIE_PATH,
+    secure: req.secure,
   });
 }
