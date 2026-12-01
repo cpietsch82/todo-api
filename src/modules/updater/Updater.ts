@@ -3,6 +3,7 @@ import { DeploymentService, RELEASE_TAG_PATTERN, type DeploymentResult } from "@
 import { TAG_MAX_LENGTH, type Deployment } from "@/modules/admin/schema/deployment.schema";
 import { DockerCompose, isSuccess, type CommandStep } from "./DockerCompose";
 import type { DeployEnvFile } from "./DeployEnvFile";
+import type { MigrationLedger } from "./MigrationLedger";
 
 export interface UpdaterConfig {
   pollIntervalMs: number;
@@ -63,6 +64,7 @@ export class Updater {
     private readonly compose: DockerCompose,
     private readonly deployEnv: DeployEnvFile,
     private readonly config: UpdaterConfig,
+    private readonly migrations: MigrationLedger,
   ) {}
 
   /**
@@ -213,6 +215,9 @@ export class Updater {
       return { status: "failed", previousTag, output: transcript.toString(), error: describeFailure(pull) };
     }
 
+    // the new container runs the migrations in its entrypoint; a rollback cannot undo them (see migrationWarning)
+    const migrationsBefore = await this.migrations.countApplied();
+
     await this.deployEnv.writeApiTag(tag);
     const up = transcript.add(await this.compose.up(tag));
     const health = isSuccess(up) ? await this.waitForHealthy(transcript) : undefined;
@@ -225,6 +230,13 @@ export class Updater {
       return { status: "failed", output: transcript.toString(), error: `${reason}. There is no previous version to roll back to` };
     }
 
+    const warning = await this.migrationWarning(tag, readTag, migrationsBefore);
+    if (warning) {
+      transcript.note(warning);
+      logger.warn({ tag, previousTag: readTag }, warning);
+    }
+    const withWarning = (text: string) => (warning ? `${text}. ${warning}` : text);
+
     // the previous line of deploy.env comes back and compose starts the version it names
     transcript.note(`Rolling back to ${readTag}`);
     await this.deployEnv.restoreApiLine(previousLine);
@@ -232,7 +244,7 @@ export class Updater {
     const rollbackHealth = isSuccess(rollbackUp) ? await this.waitForHealthy(transcript) : undefined;
 
     if (rollbackHealth?.healthy) {
-      return { status: "rolled_back", previousTag, output: transcript.toString(), error: reason };
+      return { status: "rolled_back", previousTag, output: transcript.toString(), error: withWarning(reason) };
     }
 
     const rollbackReason = rollbackHealth ? rollbackHealth.detail : describeFailure(rollbackUp);
@@ -240,8 +252,32 @@ export class Updater {
       status: "failed",
       previousTag,
       output: transcript.toString(),
-      error: `${reason}. The rollback to ${readTag} failed as well: ${rollbackReason}`,
+      error: withWarning(`${reason}. The rollback to ${readTag} failed as well: ${rollbackReason}`),
     };
+  }
+
+  /**
+   * The migrations the failed version applied stay (drizzle has no down migrations), so the previous version runs on
+   * the newer schema after the rollback. It is rolled back anyway, the api should be reachable (decided 2026-12-01),
+   * but the operation says so instead of reading like a clean rollback. A failed migration changes nothing: drizzle
+   * applies all pending migrations in one transaction.
+   * @returns the warning, undefined when no migration was applied
+   */
+  private async migrationWarning(tag: string, previousTag: string, before: number): Promise<string | undefined> {
+    let applied: number;
+    try {
+      applied = (await this.migrations.countApplied()) - before;
+    } catch (error) {
+      logger.error({ err: error }, "Could not read the applied migrations after a failed deploy");
+      return `Warning: could not check whether ${tag} applied database migrations; if it did, they stay and ${previousTag} runs on the newer schema`;
+    }
+    if (applied <= 0) return undefined;
+
+    const migrations = applied === 1 ? "1 database migration that stays" : `${applied} database migrations that stay`;
+    return (
+      `Warning: ${tag} applied ${migrations}, ${previousTag} now runs on the newer schema and may reject or ` +
+      "mishandle some requests. Deploy a fixed version."
+    );
   }
 
   /**

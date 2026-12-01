@@ -187,6 +187,10 @@ at a time.
 A deploy that does not become healthy is rolled back: the updater puts the previous `API_IMAGE_TAG` line of
 `deploy.env` back exactly as it was (also a tag written by hand, e.g. `latest`) and starts the API from it. When it
 changes `deploy.env`, the file keeps its owner and mode, so it stays editable on the host without `sudo`.
+Migrations are not rolled back (drizzle has no down migrations; a failed migration changes nothing, all pending ones
+run in one transaction). When the failed version did apply migrations, the updater still rolls back, so the API stays
+reachable, but the operation says so: the previous version then runs on the newer schema until a fixed version is
+deployed.
 
 | Route | Permission | Description |
 |---|---|---|

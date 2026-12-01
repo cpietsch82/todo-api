@@ -25,6 +25,10 @@ export class FakeDocker implements CommandRunner {
   /** versions whose image has no healthcheck */
   withoutHealthcheck = new Set<string>();
   failRestart = false;
+  /** versions whose container applies this many database migrations when it starts (its entrypoint) */
+  migrationsByTag = new Map<string, number>();
+  /** the migrations applied so far, read by the fake MigrationLedger of the tests */
+  appliedMigrations = 17;
   runningTag: string | undefined;
   /** what "docker compose ps --all --format json" reports (one JSON object per line, like compose v2.21+ and v5) */
   containers: Record<string, unknown>[] = [
@@ -74,6 +78,9 @@ export class FakeDocker implements CommandRunner {
         if (!tag) return fail("required variable API_IMAGE_TAG is missing a value: API_IMAGE_TAG is not set");
         this.runningTag = tag;
         this.startedAt = new Date().toISOString();
+        this.appliedMigrations += this.migrationsByTag.get(tag) ?? 0;
+        // a migration is applied once, starting the version again finds nothing new
+        this.migrationsByTag.delete(tag);
         return ok(`started ${tag}`);
       }
       case "restart":

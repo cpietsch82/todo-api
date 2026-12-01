@@ -9,6 +9,7 @@ import { ProcessCommandRunner } from "./CommandRunner";
 import { COMPOSE_FILE_NAME, DEPLOY_ENV_FILE_NAME, DockerCompose } from "./DockerCompose";
 import { DeployEnvFile } from "./DeployEnvFile";
 import { Updater } from "./Updater";
+import { DrizzleMigrationLedger } from "./MigrationLedger";
 import { ContainerReporter } from "./ContainerReporter";
 import { ContainerService, LOG_POLL_INTERVAL_MS, STATUS_REFRESH_INTERVAL_MS } from "@/modules/admin/ContainerService";
 
@@ -41,6 +42,7 @@ async function main() {
       healthCheckIntervalMs: 3000,
       noHealthcheckGraceMs: 15_000,
     },
+    new DrizzleMigrationLedger(),
   );
 
   // up to 5 minutes, then the container restarts (restart: unless-stopped) and tries again

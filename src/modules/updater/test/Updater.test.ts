@@ -9,6 +9,7 @@ import DeploymentService from "@modules/admin/DeploymentService";
 import { DockerCompose } from "@modules/updater/DockerCompose";
 import { DeployEnvFile } from "@modules/updater/DeployEnvFile";
 import { Updater, type UpdaterConfig } from "@modules/updater/Updater";
+import type { MigrationLedger } from "@modules/updater/MigrationLedger";
 import { generateUser } from "@tests/test.helpers";
 import type { User } from "@/db/schema";
 import { FakeDocker } from "./FakeDocker";
@@ -28,6 +29,7 @@ describe("Updater", () => {
   let projectDir: string;
   let deployEnv: DeployEnvFile;
   let docker: FakeDocker;
+  let ledger: MigrationLedger;
   let updater: Updater;
 
   /** queues an operation like the admin api does and lets the updater execute it */
@@ -42,11 +44,13 @@ describe("Updater", () => {
     fs.writeFileSync(path.join(projectDir, "deploy.env"), "API_IMAGE_TAG=0.0.1\nUPDATER_IMAGE_TAG=0.0.4\n");
     deployEnv = new DeployEnvFile(path.join(projectDir, "deploy.env"));
     docker = new FakeDocker("0.0.1");
+    ledger = { countApplied: async () => docker.appliedMigrations };
     updater = new Updater(
       deploymentService,
       new DockerCompose(docker, { projectDir, commandTimeoutMs: 1000 }),
       deployEnv,
       CONFIG,
+      ledger,
     );
   });
 
@@ -170,6 +174,61 @@ describe("Updater", () => {
 
       expect(result).toMatchObject({ status: "succeeded", previousTag: null });
       expect(result?.output).toContain(longTag);
+    });
+
+    it("should still roll back after the new version applied migrations, but say loudly that they stay", async () => {
+      docker.migrationsByTag.set("0.0.3", 2);
+      docker.unhealthyTags.add("0.0.3");
+
+      const result = await run("deploy", "0.0.3");
+
+      expect(result).toMatchObject({ status: "rolled_back", previousTag: "0.0.1" });
+      expect(docker.runningTag).toBe("0.0.1");
+      expect(result?.error).toBe(
+        "0.0.3 did not become healthy: the container is unhealthy. Warning: 0.0.3 applied 2 database migrations that " +
+          "stay, 0.0.1 now runs on the newer schema and may reject or mishandle some requests. Deploy a fixed version.",
+      );
+      expect(result?.output).toContain("0.0.3 applied 2 database migrations");
+    });
+
+    it("should name the migrations as well when the rollback fails", async () => {
+      docker.migrationsByTag.set("0.0.3", 1);
+      docker.unhealthyTags.add("0.0.3");
+      docker.unhealthyTags.add("0.0.1");
+
+      const result = await run("deploy", "0.0.3");
+
+      expect(result?.status).toBe("failed");
+      expect(result?.error).toContain("The rollback to 0.0.1 failed as well");
+      expect(result?.error).toContain("0.0.3 applied 1 database migration that stays");
+    });
+
+    it("should roll back even when it cannot check the migrations after the failure", async () => {
+      docker.unhealthyTags.add("0.0.3");
+      let reads = 0;
+      ledger.countApplied = async () => {
+        if (++reads > 1) throw new Error("database gone");
+        return docker.appliedMigrations;
+      };
+
+      const result = await run("deploy", "0.0.3");
+
+      expect(result?.status).toBe("rolled_back");
+      expect(docker.runningTag).toBe("0.0.1");
+      expect(result?.error).toContain("could not check whether 0.0.3 applied database migrations");
+    });
+
+    it("should not touch the running api when it cannot read the migrations before the switch", async () => {
+      ledger.countApplied = async () => {
+        throw new Error("database gone");
+      };
+
+      const result = await run("deploy", "0.0.3");
+
+      expect(result).toMatchObject({ status: "failed", previousTag: "0.0.1" });
+      expect(docker.composeCommands()).toEqual(["pull api"]);
+      expect(docker.runningTag).toBe("0.0.1");
+      expect(await deployEnv.readApiTag()).toBe("0.0.1");
     });
 
     it("should roll back when the new container stops right after the start", async () => {
