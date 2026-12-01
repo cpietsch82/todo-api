@@ -150,7 +150,8 @@ Permissions (`todos:read`, `todo-lists:share`, `users:delete`, ...) are defined 
 | `deployer` | Only the docker operations: `admin:docker:status`, `admin:docker:logs`, `admin:docker:pull`, `admin:docker:deploy`, `admin:docker:restart` |
 
 Controlling docker gives full control over the host, so these permissions are never covered by `admin:all` and have
-to be granted with the role `deployer` (roles are combined). Routes of the admin area check the permissions against
+to be granted with the role `deployer` (roles are combined). Every admin may grant and revoke every role, `deployer`
+included; an admin cannot remove their own role `admin`, and the last admin keeps it. Routes of the admin area check the permissions against
 the database on every request, so a revoked role takes effect immediately.
 
 Users and roles are created with `src/scripts/createUser.ts`, e.g. the first admin of an empty database. The

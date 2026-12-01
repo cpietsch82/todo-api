@@ -6,7 +6,6 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { HttpError } from "@/utils/HttpError";
 import {
   ADMIN_ROLE,
-  DEPLOYER_ROLE,
   type AuthorizationClaims,
   type Permission,
   type RoleName,
@@ -132,15 +131,15 @@ export class AuthorizationService extends BaseModule {
   /**
    * Replaces all roles of a user. Permissions are not assigned to users directly, they follow from the roles.
    *
-   * Rules:
-   * - only a deployer may grant or revoke the role deployer, otherwise an admin could give themselves control over
-   *   docker, which admin:all deliberately does not include (403)
+   * Rules (who may call it at all is decided by the route: only admins):
+   * - every admin may grant and revoke every role, deployer included (decided on 2026-12-01: roles are the task of the
+   *   admins; admin:all itself still does not include the docker permissions, they come with the role deployer only)
    * - nobody can remove their own role admin, so an admin cannot lock themselves out (409)
    * - the last admin keeps the role admin (409)
    *
    * The new roles take effect immediately where the permissions are read from the database (admin area) and
    * everywhere else with the next token refresh.
-   * @throws HttpError 400 without a role or for an unknown role, 403, 404 for an unknown user, 409
+   * @throws HttpError 400 without a role or for an unknown role, 404 for an unknown user, 409
    */
   async replaceUserRoles({ userId, roles: requestedRoles, actorId }: ReplaceUserRolesRequest): Promise<void> {
     const wanted = [...new Set(requestedRoles)];
@@ -154,13 +153,7 @@ export class AuthorizationService extends BaseModule {
       const unknown = wanted.filter((name) => !roleRows.some((row) => row.name === name));
       if (unknown.length > 0) throw HttpError.badRequest(`Unknown role: ${unknown.join(", ")}`);
 
-      const claims = await this.readAuthorizations([userId, actorId], tx);
-      const current = claims.get(userId)!.roles;
-      const actorRoles = claims.get(actorId)!.roles;
-
-      if (current.includes(DEPLOYER_ROLE) !== wanted.includes(DEPLOYER_ROLE) && !actorRoles.includes(DEPLOYER_ROLE)) {
-        throw HttpError.forbidden(`Only a ${DEPLOYER_ROLE} may grant or revoke the role ${DEPLOYER_ROLE}`);
-      }
+      const current = (await this.readAuthorizations([userId], tx)).get(userId)!.roles;
 
       if (current.includes(ADMIN_ROLE) && !wanted.includes(ADMIN_ROLE)) {
         if (userId === actorId) throw HttpError.conflict(`You cannot remove your own role ${ADMIN_ROLE}`);

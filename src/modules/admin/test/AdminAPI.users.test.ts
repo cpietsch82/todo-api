@@ -195,31 +195,25 @@ describe("AdminAPI users and roles", () => {
     });
 
     describe("role deployer", () => {
-      it("should not let an admin without the role deployer grant it, not even to themselves", async () => {
+      it("should let any admin grant it, also to themselves (roles are the task of the admins)", async () => {
         const header = await loginAs(admin, ["user", "admin"]);
 
-        for (const user of [other, admin]) {
-          const response = await put(user.userId)
-            .set(header)
-            .send({ roles: ["user", "admin", "deployer"].filter((role) => role !== "admin" || user === admin) });
+        expect((await put(other.userId).set(header).send({ roles: ["user", "deployer"] })).status).toBe(200);
+        expect((await put(admin.userId).set(header).send({ roles: ["user", "admin", "deployer"] })).status).toBe(200);
 
-          expect(response.status).toBe(403);
-          // the rule itself stays in the log, the client gets the generic text
-          expect(response.text).toBe("Insufficient Permissions!");
-        }
-        expect(await rolesOf(other)).toEqual(["user"]);
-        expect(await rolesOf(admin)).toEqual(["admin", "user"]);
+        expect(await rolesOf(other)).toEqual(["deployer", "user"]);
+        expect(await rolesOf(admin)).toEqual(["admin", "deployer", "user"]);
       });
 
-      it("should not let an admin without the role deployer revoke it", async () => {
+      it("should let any admin revoke it", async () => {
         await grant(other, ["deployer"]);
 
         const response = await put(other.userId)
           .set(await loginAs(admin, ["admin"]))
           .send({ roles: ["user"] });
 
-        expect(response.status).toBe(403);
-        expect(await rolesOf(other)).toEqual(["deployer", "user"]);
+        expect(response.status).toBe(200);
+        expect(await rolesOf(other)).toEqual(["user"]);
       });
 
       it("should let an admin without the role deployer change other roles of a deployer", async () => {
