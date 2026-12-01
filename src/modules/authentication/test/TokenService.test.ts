@@ -184,16 +184,33 @@ describe("TokenService refresh tokens", () => {
       const tokens: string[] = [];
       for (let i = 0; i < max + 2; i++) {
         tokens.push(await service.generateRefreshToken(testUser.userId));
-        // PGlite stores created_at only with millisecond precision. Tokens of the same millisecond have no defined
-        // order, so "the oldest" would be random. Waiting keeps the timestamps distinct.
-        // TODO: replace by an ordered column in refresh_tokens (e.g. an identity column), then this wait can go
-        await new Promise((resolve) => setTimeout(resolve, 5));
       }
 
       expect(await getStoredTokens(testUser.userId)).toHaveLength(max);
       expect(await getByToken(tokens[0])).toBeUndefined();
       expect(await getByToken(tokens[1])).toBeUndefined();
       expect(await getByToken(tokens[tokens.length - 1])).toBeDefined();
+    });
+
+    it("should remove the oldest token even when tokens were created at the same time", async () => {
+      const max = env.REFRESH_TOKEN_MAX_PER_USER;
+      const tokens: string[] = [];
+      for (let i = 0; i < max; i++) tokens.push(await service.generateRefreshToken(testUser.userId));
+      // same created_at for all, and the oldest token gets the highest id, so neither of them tells the order
+      await db
+        .update(refreshTokens)
+        .set({ createdAt: new Date("2026-11-30T10:00:00.000Z") })
+        .where(eq(refreshTokens.userId, testUser.userId));
+      await db
+        .update(refreshTokens)
+        .set({ refreshTokenId: "ffffffff-ffff-4fff-bfff-ffffffffffff" })
+        .where(eq(refreshTokens.tokenHash, hash(tokens[0])));
+
+      const newest = await service.generateRefreshToken(testUser.userId);
+
+      expect(await getByToken(tokens[0])).toBeUndefined();
+      expect(await getByToken(tokens[1])).toBeDefined();
+      expect(await getByToken(newest)).toBeDefined();
     });
 
     it("should not touch the tokens of other users", async () => {

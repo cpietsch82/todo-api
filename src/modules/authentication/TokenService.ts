@@ -99,7 +99,7 @@ class TokenService extends BaseModule {
         .select({ refreshTokenId: refreshTokens.refreshTokenId })
         .from(refreshTokens)
         .where(and(eq(refreshTokens.userId, id), isNull(refreshTokens.usedAt)))
-        .orderBy(desc(refreshTokens.createdAt), desc(refreshTokens.refreshTokenId))
+        .orderBy(desc(refreshTokens.seq))
         .offset(env.REFRESH_TOKEN_MAX_PER_USER);
 
       if (surplus.length > 0) {

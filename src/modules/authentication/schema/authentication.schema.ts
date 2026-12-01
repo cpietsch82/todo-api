@@ -1,4 +1,4 @@
-import { index, pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import { bigint, index, pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 import { emailSchema, InsertUserSchema, users } from "@/modules/users/schema/user.schema";
 import { createInsertSchema } from "drizzle-zod";
 import z from "zod";
@@ -23,14 +23,18 @@ export const authentications = pgTable(
 // refresh tokens are only stored as sha256 hash, so a database leak does not expose usable tokens.
 // All tokens created by rotating one login share a family id. A token is marked as used when it was rotated,
 // presenting a used token again is a sign of theft and revokes the whole family.
+// A family remembers when it started (the login), so it ends after a fixed maximum age however often it is rotated.
+// seq is the fixed order of creation, created_at alone can be equal for two tokens.
 export const refreshTokens = pgTable(
   "refresh_tokens",
   {
     refreshTokenId: uuid("refresh_token_id").defaultRandom().primaryKey(),
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.userId, { onDelete: "cascade" }),
     familyId: uuid("family_id").defaultRandom().notNull(),
+    familyCreatedAt: timestamp("family_created_at", { withTimezone: true }).defaultNow().notNull(),
     tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
@@ -40,6 +44,7 @@ export const refreshTokens = pgTable(
     index("idx_refresh_tokens_user_id").on(table.userId),
     index("idx_refresh_tokens_expires_at").on(table.expiresAt),
     index("idx_refresh_tokens_family_id").on(table.familyId),
+    index("idx_refresh_tokens_family_created_at").on(table.familyCreatedAt),
   ],
 );
 
