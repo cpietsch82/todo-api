@@ -40,11 +40,15 @@ export interface TokenPair {
   refreshToken: string;
 }
 
+/** The login a rotated refresh token belongs to. */
+export interface RefreshTokenFamily {
+  familyId: string;
+  familyCreatedAt: Date;
+}
+
 // A rotated token that is presented again within this time is treated as a parallel request of the same client
 // (e.g. two tabs), not as theft.
 export const REFRESH_TOKEN_REUSE_GRACE_MS = 10_000;
-// Used tokens are kept this long to be able to detect their reuse, afterwards they are removed by the cleanup.
-export const USED_REFRESH_TOKEN_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 class TokenService extends BaseModule {
   protected userService: UserService;
@@ -78,28 +82,44 @@ class TokenService extends BaseModule {
       .sign(secretKey);
   }
 
+  /** The moment a login (token family) ends, however often its token was rotated. */
+  private familyEnd(familyCreatedAt: Date): Date {
+    return new Date(familyCreatedAt.getTime() + env.REFRESH_TOKEN_FAMILY_MAX_AGE_MS);
+  }
+
+  /** Ends a login: removes every token of the family, the used ones included. */
+  private async revokeFamily(familyId: string): Promise<void> {
+    await db.delete(refreshTokens).where(eq(refreshTokens.familyId, familyId));
+  }
+
   /**
-   * Creates a new refresh token. Tokens which are created by a rotation pass the family id of the rotated token,
-   * a login starts a new family. Only the newest REFRESH_TOKEN_MAX_PER_USER unused tokens of a user are kept.
+   * Creates a new refresh token. Tokens which are created by a rotation pass the family of the rotated token,
+   * a login starts a new family. A token never outlives its family.
+   * Only the newest REFRESH_TOKEN_MAX_PER_USER unused tokens of a user are kept.
    */
-  async generateRefreshToken(id: string, familyId?: string): Promise<string> {
+  async generateRefreshToken(id: string, family?: RefreshTokenFamily): Promise<string> {
     // Cryptographically random opaque token (not a JWT) – harder to forge,
     // easier to revoke without sharing secrets.
     const token = crypto.randomBytes(64).toString("hex");
+    const now = new Date();
+    const familyEnd = this.familyEnd(family?.familyCreatedAt ?? now);
+    const expiresAt = new Date(Math.min(now.getTime() + env.REFRESH_TOKEN_TTL_MS, familyEnd.getTime()));
 
     await db.transaction(async (tx) => {
       await tx.insert(refreshTokens).values({
         userId: id,
-        familyId,
+        familyId: family?.familyId,
+        // a login starts now, so the family starts with the same moment its end was calculated from
+        familyCreatedAt: family?.familyCreatedAt ?? now,
         tokenHash: this.hashToken(token),
-        expiresAt: new Date(Date.now() + env.REFRESH_TOKEN_TTL_MS),
+        expiresAt,
       });
 
       const surplus = await tx
         .select({ refreshTokenId: refreshTokens.refreshTokenId })
         .from(refreshTokens)
         .where(and(eq(refreshTokens.userId, id), isNull(refreshTokens.usedAt)))
-        .orderBy(desc(refreshTokens.createdAt), desc(refreshTokens.refreshTokenId))
+        .orderBy(desc(refreshTokens.seq))
         .offset(env.REFRESH_TOKEN_MAX_PER_USER);
 
       if (surplus.length > 0) {
@@ -115,10 +135,10 @@ class TokenService extends BaseModule {
     return token;
   }
 
-  async generateTokenPair(payload: JwtPayload, familyId?: string) {
+  async generateTokenPair(payload: JwtPayload, family?: RefreshTokenFamily) {
     return {
       accessToken: await this.generateAccessToken(payload),
-      refreshToken: await this.generateRefreshToken(payload.id, familyId),
+      refreshToken: await this.generateRefreshToken(payload.id, family),
     };
   }
 
@@ -154,6 +174,12 @@ class TokenService extends BaseModule {
       await this.handleUnclaimedToken(tokenHash);
     }
 
+    // the login is over, however valid the token itself still is (e.g. the maximum age was lowered)
+    if (this.familyEnd(claimed.familyCreatedAt) < new Date()) {
+      await this.revokeFamily(claimed.familyId);
+      throw new Error("REFRESH_TOKEN_EXPIRED");
+    }
+
     if (claimed.expiresAt < new Date()) {
       await db.delete(refreshTokens).where(eq(refreshTokens.refreshTokenId, claimed.refreshTokenId));
       throw new Error("REFRESH_TOKEN_EXPIRED");
@@ -162,26 +188,34 @@ class TokenService extends BaseModule {
     const user = await this.userService.getUserById(claimed.userId);
     if (!user) throw new Error("UNKNOWN_USER");
     const authorization = await this.authorizationService.getAuthorizationForUser(claimed.userId);
-    const tokenPair = await this.generateTokenPair(buildJwtClaims(user, authorization), claimed.familyId);
+    const tokenPair = await this.generateTokenPair(buildJwtClaims(user, authorization), {
+      familyId: claimed.familyId,
+      familyCreatedAt: claimed.familyCreatedAt,
+    });
 
     return { tokenPair, id: claimed.userId };
   }
 
   /**
-   * Decides why a token could not be claimed: it is unknown, expired, or it was already used.
-   * A token that is used again after the grace period was most likely stolen, so its whole family is revoked.
+   * Decides why a token could not be claimed: it is unknown, its login is over, it expired unused,
+   * or it was already used. A token that is used again after the grace period was most likely stolen, so its whole
+   * family is revoked – as long as the login lives, whatever the expiry of the rotated token itself.
    * Always throws.
    */
   private async handleUnclaimedToken(tokenHash: string): Promise<never> {
     const [stored] = await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash)).limit(1);
 
     if (!stored) throw new Error("REFRESH_TOKEN_INVALID");
-    if (stored.expiresAt < new Date()) throw new Error("REFRESH_TOKEN_EXPIRED");
+    if (this.familyEnd(stored.familyCreatedAt) < new Date()) {
+      await this.revokeFamily(stored.familyId);
+      throw new Error("REFRESH_TOKEN_EXPIRED");
+    }
+    if (!stored.usedAt && stored.expiresAt < new Date()) throw new Error("REFRESH_TOKEN_EXPIRED");
 
     const usedAgoMs = stored.usedAt ? Date.now() - stored.usedAt.getTime() : Infinity;
     if (usedAgoMs <= REFRESH_TOKEN_REUSE_GRACE_MS) throw new Error("REFRESH_TOKEN_INVALID");
 
-    await db.delete(refreshTokens).where(eq(refreshTokens.familyId, stored.familyId));
+    await this.revokeFamily(stored.familyId);
     this.logger.warn(
       { userId: stored.userId, familyId: stored.familyId },
       "Reuse of a rotated refresh token detected, all tokens of this login were revoked",
@@ -193,8 +227,27 @@ class TokenService extends BaseModule {
   // Revocation
   // ---------------------------------------------------------------------------
 
+  /**
+   * Logout: ends the whole login of the given token, not only the token. Otherwise a thief could log out with a
+   * stolen, already rotated token and so remove the evidence that reveals the theft, while keeping the new token.
+   * A logout with a token that was rotated before the grace period is reported like a reuse.
+   */
   async revokeRefreshToken(token: string): Promise<void> {
-    await db.delete(refreshTokens).where(eq(refreshTokens.tokenHash, this.hashToken(token)));
+    const [stored] = await db
+      .select()
+      .from(refreshTokens)
+      .where(eq(refreshTokens.tokenHash, this.hashToken(token)))
+      .limit(1);
+    if (!stored) return;
+
+    await this.revokeFamily(stored.familyId);
+
+    if (stored.usedAt && Date.now() - stored.usedAt.getTime() > REFRESH_TOKEN_REUSE_GRACE_MS) {
+      this.logger.warn(
+        { userId: stored.userId, familyId: stored.familyId },
+        "Logout with a rotated refresh token, all tokens of this login were revoked",
+      );
+    }
   }
 
   async revokeAllRefreshTokensForUser(id: string): Promise<void> {
@@ -202,17 +255,18 @@ class TokenService extends BaseModule {
   }
 
   /**
-   * Removes all expired refresh tokens and used ones which are older than the retention time,
-   * e.g. to be called by a cleanup job.
+   * Removes unused tokens that expired and every token of a login after its maximum age, e.g. to be called by a
+   * cleanup job. Used (rotated) tokens are kept as long as their login lives, so their reuse is always detected.
    * @returns the number of removed tokens
    */
   async deleteExpiredRefreshTokens(): Promise<number> {
+    const now = Date.now();
     const removed = await db
       .delete(refreshTokens)
       .where(
         or(
-          lt(refreshTokens.expiresAt, new Date()),
-          lt(refreshTokens.usedAt, new Date(Date.now() - USED_REFRESH_TOKEN_RETENTION_MS)),
+          and(isNull(refreshTokens.usedAt), lt(refreshTokens.expiresAt, new Date(now))),
+          lt(refreshTokens.familyCreatedAt, new Date(now - env.REFRESH_TOKEN_FAMILY_MAX_AGE_MS)),
         ),
       )
       .returning({ refreshTokenId: refreshTokens.refreshTokenId });

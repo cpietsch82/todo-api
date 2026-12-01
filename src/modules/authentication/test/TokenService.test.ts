@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import env from "../../../../env";
-import TokenService, { REFRESH_TOKEN_REUSE_GRACE_MS, USED_REFRESH_TOKEN_RETENTION_MS } from "@modules/authentication/TokenService";
+import TokenService, { REFRESH_TOKEN_REUSE_GRACE_MS } from "@modules/authentication/TokenService";
 import { startRefreshTokenCleanup } from "@modules/authentication/refreshTokenCleanup";
 import { logger } from "@/utils/logger";
 import { refreshTokens } from "@modules/authentication/schema/authentication.schema";
@@ -28,6 +28,14 @@ describe("TokenService refresh tokens", () => {
       .update(refreshTokens)
       .set({ usedAt: new Date(Date.now() - agoMs) })
       .where(eq(refreshTokens.tokenHash, hash(token)));
+  // moves the start of the token's login (family) into the past
+  const setFamilyCreatedAgo = async (token: string, agoMs: number) => {
+    const { familyId } = await getByToken(token);
+    await db
+      .update(refreshTokens)
+      .set({ familyCreatedAt: new Date(Date.now() - agoMs) })
+      .where(eq(refreshTokens.familyId, familyId));
+  };
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -127,6 +135,52 @@ describe("TokenService refresh tokens", () => {
   });
 
   // ---------------------------------------------------------------------------
+  // maximum age of a login (token family)
+  // ---------------------------------------------------------------------------
+  describe("maximum age of a login", () => {
+    const maxAge = env.REFRESH_TOKEN_FAMILY_MAX_AGE_MS;
+
+    it("should keep family_created_at when a token is rotated", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await setFamilyCreatedAgo(token, 3 * 24 * 60 * 60 * 1000);
+      const { familyCreatedAt } = await getByToken(token);
+
+      const { tokenPair } = await service.rotateRefreshToken(token);
+
+      expect((await getByToken(tokenPair.refreshToken)).familyCreatedAt).toEqual(familyCreatedAt);
+    });
+
+    it("should cap expires_at of a new token at the end of its family", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await setFamilyCreatedAgo(token, maxAge - 60 * 60 * 1000);
+
+      const { tokenPair } = await service.rotateRefreshToken(token);
+
+      const next = await getByToken(tokenPair.refreshToken);
+      expect(next.expiresAt.getTime()).toBeLessThanOrEqual(next.familyCreatedAt.getTime() + maxAge + 1000);
+    });
+
+    it("should reject a rotation after the end of the family and remove the family", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      // the token itself is still valid (e.g. the maximum age was lowered afterwards), only its login is too old
+      await setFamilyCreatedAgo(token, maxAge + 1000);
+
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_EXPIRED");
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
+    });
+
+    it("should reject a rotated token after the end of the family as expired and remove the family", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await service.rotateRefreshToken(token);
+      await markUsedAgo(token, REFRESH_TOKEN_REUSE_GRACE_MS + 1000);
+      await setFamilyCreatedAgo(token, maxAge + 1000);
+
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_EXPIRED");
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // revocation
   // ---------------------------------------------------------------------------
   describe("revokeRefreshToken", () => {
@@ -140,6 +194,54 @@ describe("TokenService refresh tokens", () => {
 
     it("should not fail for an unknown token", async () => {
       await expect(service.revokeRefreshToken("unknown-token")).resolves.toBeUndefined();
+    });
+
+    it("should revoke every token of the login", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const { tokenPair } = await service.rotateRefreshToken(token);
+
+      await service.revokeRefreshToken(tokenPair.refreshToken);
+
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
+    });
+
+    it("should not revoke other logins of the same user or tokens of other users", async () => {
+      const otherLogin = await service.generateRefreshToken(testUser.userId);
+      const otherUser = await generateUser();
+      const otherUserToken = await service.generateRefreshToken(otherUser.userId);
+      const token = await service.generateRefreshToken(testUser.userId);
+
+      await service.revokeRefreshToken(token);
+
+      expect(await getByToken(otherLogin)).toBeDefined();
+      expect(await getByToken(otherUserToken)).toBeDefined();
+    });
+
+    it("should revoke the login and warn when a rotated token is used to log out", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const { tokenPair } = await service.rotateRefreshToken(token);
+      const { familyId } = await getByToken(token);
+      await markUsedAgo(token, REFRESH_TOKEN_REUSE_GRACE_MS + 1000);
+      const warn = vi.spyOn(logger, "warn");
+
+      await service.revokeRefreshToken(token);
+
+      expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: testUser.userId, familyId }),
+        expect.stringContaining("Logout with a rotated refresh token"),
+      );
+    });
+
+    it("should revoke the login without a warning when the token was rotated within the grace period", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const { tokenPair } = await service.rotateRefreshToken(token);
+      const warn = vi.spyOn(logger, "warn");
+
+      await service.revokeRefreshToken(token);
+
+      expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
+      expect(warn).not.toHaveBeenCalled();
     });
   });
 
@@ -184,16 +286,33 @@ describe("TokenService refresh tokens", () => {
       const tokens: string[] = [];
       for (let i = 0; i < max + 2; i++) {
         tokens.push(await service.generateRefreshToken(testUser.userId));
-        // PGlite stores created_at only with millisecond precision. Tokens of the same millisecond have no defined
-        // order, so "the oldest" would be random. Waiting keeps the timestamps distinct.
-        // TODO: replace by an ordered column in refresh_tokens (e.g. an identity column), then this wait can go
-        await new Promise((resolve) => setTimeout(resolve, 5));
       }
 
       expect(await getStoredTokens(testUser.userId)).toHaveLength(max);
       expect(await getByToken(tokens[0])).toBeUndefined();
       expect(await getByToken(tokens[1])).toBeUndefined();
       expect(await getByToken(tokens[tokens.length - 1])).toBeDefined();
+    });
+
+    it("should remove the oldest token even when tokens were created at the same time", async () => {
+      const max = env.REFRESH_TOKEN_MAX_PER_USER;
+      const tokens: string[] = [];
+      for (let i = 0; i < max; i++) tokens.push(await service.generateRefreshToken(testUser.userId));
+      // same created_at for all, and the oldest token gets the highest id, so neither of them tells the order
+      await db
+        .update(refreshTokens)
+        .set({ createdAt: new Date("2026-11-30T10:00:00.000Z") })
+        .where(eq(refreshTokens.userId, testUser.userId));
+      await db
+        .update(refreshTokens)
+        .set({ refreshTokenId: "ffffffff-ffff-4fff-bfff-ffffffffffff" })
+        .where(eq(refreshTokens.tokenHash, hash(tokens[0])));
+
+      const newest = await service.generateRefreshToken(testUser.userId);
+
+      expect(await getByToken(tokens[0])).toBeUndefined();
+      expect(await getByToken(tokens[1])).toBeDefined();
+      expect(await getByToken(newest)).toBeDefined();
     });
 
     it("should not touch the tokens of other users", async () => {
@@ -264,15 +383,25 @@ describe("TokenService refresh tokens", () => {
       expect(await getByToken(otherUserToken)).toBeDefined();
     });
 
-    it("should only report an expired token as expired", async () => {
+    it("should detect the reuse of a rotated token after more than 24 hours", async () => {
       const token = await service.generateRefreshToken(testUser.userId);
-      await service.rotateRefreshToken(token);
+      const { tokenPair } = await service.rotateRefreshToken(token);
+      await markUsedAgo(token, 25 * 60 * 60 * 1000);
+
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_REUSED");
+      expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
+    });
+
+    it("should treat a rotated token as reused even when its own expiry has passed", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const { tokenPair } = await service.rotateRefreshToken(token);
       await db
         .update(refreshTokens)
         .set({ expiresAt: new Date(Date.now() - 1000), usedAt: new Date(Date.now() - 60_000) })
         .where(eq(refreshTokens.tokenHash, hash(token)));
 
-      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_EXPIRED");
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_REUSED");
+      expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
     });
   });
 
@@ -280,17 +409,46 @@ describe("TokenService refresh tokens", () => {
   // cleanup job
   // ---------------------------------------------------------------------------
   describe("cleanup", () => {
-    it("should remove used tokens after the retention time", async () => {
-      const oldUsed = await service.generateRefreshToken(testUser.userId);
-      const recentUsed = await service.generateRefreshToken(testUser.userId);
-      await markUsedAgo(oldUsed, USED_REFRESH_TOKEN_RETENTION_MS + 1000);
-      await markUsedAgo(recentUsed, 1000);
+    it("should keep used tokens as long as their login lives", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await service.rotateRefreshToken(token);
+      await db
+        .update(refreshTokens)
+        .set({ usedAt: new Date(Date.now() - 25 * 60 * 60 * 1000), expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(refreshTokens.tokenHash, hash(token)));
+
+      await service.deleteExpiredRefreshTokens();
+
+      // still there, so presenting it again is detected as reuse
+      expect(await getByToken(token)).toBeDefined();
+    });
+
+    it("should remove every token of a login after its maximum age", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await service.rotateRefreshToken(token);
+      await setFamilyCreatedAgo(token, env.REFRESH_TOKEN_FAMILY_MAX_AGE_MS + 1000);
 
       const removed = await service.deleteExpiredRefreshTokens();
 
-      expect(removed).toBe(1);
-      expect(await getByToken(oldUsed)).toBeUndefined();
-      expect(await getByToken(recentUsed)).toBeDefined();
+      expect(removed).toBe(2);
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
+    });
+
+    it("should never remove the current token of a living login", async () => {
+      const first = await service.generateRefreshToken(testUser.userId);
+      const rotated = [first];
+      let current = first;
+      for (let i = 0; i < 3; i++) {
+        current = (await service.rotateRefreshToken(current)).tokenPair.refreshToken;
+        rotated.push(current);
+      }
+      rotated.pop();
+      for (const token of rotated) await markUsedAgo(token, 20 * 24 * 60 * 60 * 1000);
+
+      await service.deleteExpiredRefreshTokens();
+
+      expect(await getByToken(current)).toBeDefined();
+      expect((await getByToken(current)).usedAt).toBeNull();
     });
 
     describe("startRefreshTokenCleanup", () => {

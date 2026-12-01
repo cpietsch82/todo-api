@@ -52,6 +52,11 @@ export const envSchema = z.object({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().positive().default(900000), // 15 minutes
   // maximum number of active refresh tokens (= logins on different devices) per user, the oldest are removed
   REFRESH_TOKEN_MAX_PER_USER: z.coerce.number().int().positive().default(6),
+  // maximum lifetime of a login, however often its refresh token is rotated (also for logins that already exist)
+  REFRESH_TOKEN_FAMILY_MAX_AGE_MS: z.coerce
+    .number()
+    .positive()
+    .default(30 * 24 * 60 * 60 * 1000),
   // number of reverse proxies in front of the API (0 = none). Needed for the correct client IP of the rate limits.
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   // stricter limits for the authentication routes (per IP)
