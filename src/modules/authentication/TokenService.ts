@@ -49,8 +49,6 @@ export interface RefreshTokenFamily {
 // A rotated token that is presented again within this time is treated as a parallel request of the same client
 // (e.g. two tabs), not as theft.
 export const REFRESH_TOKEN_REUSE_GRACE_MS = 10_000;
-// Used tokens are kept this long to be able to detect their reuse, afterwards they are removed by the cleanup.
-export const USED_REFRESH_TOKEN_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 class TokenService extends BaseModule {
   protected userService: UserService;
@@ -257,17 +255,18 @@ class TokenService extends BaseModule {
   }
 
   /**
-   * Removes all expired refresh tokens and used ones which are older than the retention time,
-   * e.g. to be called by a cleanup job.
+   * Removes unused tokens that expired and every token of a login after its maximum age, e.g. to be called by a
+   * cleanup job. Used (rotated) tokens are kept as long as their login lives, so their reuse is always detected.
    * @returns the number of removed tokens
    */
   async deleteExpiredRefreshTokens(): Promise<number> {
+    const now = Date.now();
     const removed = await db
       .delete(refreshTokens)
       .where(
         or(
-          lt(refreshTokens.expiresAt, new Date()),
-          lt(refreshTokens.usedAt, new Date(Date.now() - USED_REFRESH_TOKEN_RETENTION_MS)),
+          and(isNull(refreshTokens.usedAt), lt(refreshTokens.expiresAt, new Date(now))),
+          lt(refreshTokens.familyCreatedAt, new Date(now - env.REFRESH_TOKEN_FAMILY_MAX_AGE_MS)),
         ),
       )
       .returning({ refreshTokenId: refreshTokens.refreshTokenId });

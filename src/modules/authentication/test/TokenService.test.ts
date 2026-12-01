@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import env from "../../../../env";
-import TokenService, { REFRESH_TOKEN_REUSE_GRACE_MS, USED_REFRESH_TOKEN_RETENTION_MS } from "@modules/authentication/TokenService";
+import TokenService, { REFRESH_TOKEN_REUSE_GRACE_MS } from "@modules/authentication/TokenService";
 import { startRefreshTokenCleanup } from "@modules/authentication/refreshTokenCleanup";
 import { logger } from "@/utils/logger";
 import { refreshTokens } from "@modules/authentication/schema/authentication.schema";
@@ -28,6 +28,14 @@ describe("TokenService refresh tokens", () => {
       .update(refreshTokens)
       .set({ usedAt: new Date(Date.now() - agoMs) })
       .where(eq(refreshTokens.tokenHash, hash(token)));
+  // moves the start of the token's login (family) into the past
+  const setFamilyCreatedAgo = async (token: string, agoMs: number) => {
+    const { familyId } = await getByToken(token);
+    await db
+      .update(refreshTokens)
+      .set({ familyCreatedAt: new Date(Date.now() - agoMs) })
+      .where(eq(refreshTokens.familyId, familyId));
+  };
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -131,13 +139,6 @@ describe("TokenService refresh tokens", () => {
   // ---------------------------------------------------------------------------
   describe("maximum age of a login", () => {
     const maxAge = env.REFRESH_TOKEN_FAMILY_MAX_AGE_MS;
-    const setFamilyCreatedAgo = async (token: string, agoMs: number) => {
-      const { familyId } = await getByToken(token);
-      await db
-        .update(refreshTokens)
-        .set({ familyCreatedAt: new Date(Date.now() - agoMs) })
-        .where(eq(refreshTokens.familyId, familyId));
-    };
 
     it("should keep family_created_at when a token is rotated", async () => {
       const token = await service.generateRefreshToken(testUser.userId);
@@ -408,17 +409,46 @@ describe("TokenService refresh tokens", () => {
   // cleanup job
   // ---------------------------------------------------------------------------
   describe("cleanup", () => {
-    it("should remove used tokens after the retention time", async () => {
-      const oldUsed = await service.generateRefreshToken(testUser.userId);
-      const recentUsed = await service.generateRefreshToken(testUser.userId);
-      await markUsedAgo(oldUsed, USED_REFRESH_TOKEN_RETENTION_MS + 1000);
-      await markUsedAgo(recentUsed, 1000);
+    it("should keep used tokens as long as their login lives", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await service.rotateRefreshToken(token);
+      await db
+        .update(refreshTokens)
+        .set({ usedAt: new Date(Date.now() - 25 * 60 * 60 * 1000), expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(refreshTokens.tokenHash, hash(token)));
+
+      await service.deleteExpiredRefreshTokens();
+
+      // still there, so presenting it again is detected as reuse
+      expect(await getByToken(token)).toBeDefined();
+    });
+
+    it("should remove every token of a login after its maximum age", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await service.rotateRefreshToken(token);
+      await setFamilyCreatedAgo(token, env.REFRESH_TOKEN_FAMILY_MAX_AGE_MS + 1000);
 
       const removed = await service.deleteExpiredRefreshTokens();
 
-      expect(removed).toBe(1);
-      expect(await getByToken(oldUsed)).toBeUndefined();
-      expect(await getByToken(recentUsed)).toBeDefined();
+      expect(removed).toBe(2);
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
+    });
+
+    it("should never remove the current token of a living login", async () => {
+      const first = await service.generateRefreshToken(testUser.userId);
+      const rotated = [first];
+      let current = first;
+      for (let i = 0; i < 3; i++) {
+        current = (await service.rotateRefreshToken(current)).tokenPair.refreshToken;
+        rotated.push(current);
+      }
+      rotated.pop();
+      for (const token of rotated) await markUsedAgo(token, 20 * 24 * 60 * 60 * 1000);
+
+      await service.deleteExpiredRefreshTokens();
+
+      expect(await getByToken(current)).toBeDefined();
+      expect((await getByToken(current)).usedAt).toBeNull();
     });
 
     describe("startRefreshTokenCleanup", () => {

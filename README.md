@@ -24,8 +24,9 @@ comments with live updates.
 - **bcrypt** - password hashing
 - Opaque **refresh tokens**, stored hashed (SHA-256) in the `refresh_tokens` table and rotated on every use.
   Presenting a rotated token again after a short grace period revokes the whole login (token family), and so does a
-  logout. An hourly job
-  removes expired tokens and used ones older than 24 hours.
+  logout. A login ends after a fixed maximum age (`REFRESH_TOKEN_FAMILY_MAX_AGE_MS`, 30 days), however often it is
+  rotated. An hourly job removes expired tokens and every token of a login after its maximum age; rotated tokens are
+  kept as long as their login lives, so their reuse is always detected.
 - Role/permission based access control (`user`, `admin`, `deployer`) stored in the database, plus per-list roles
   (`owner`, `editor`, `viewer`) for shared todo lists
 
