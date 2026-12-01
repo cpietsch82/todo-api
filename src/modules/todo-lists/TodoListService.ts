@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { and, asc, count, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { BaseModule } from "@modules/core/BaseModule";
 import { hasPermission } from "@/modules/authorization/permissions";
 import { todos, type Todo } from "@/modules/todos/schema/todo.schema";
@@ -124,25 +124,27 @@ export class TodoListService extends BaseModule {
 
   /**
    * Locks the row of a list; unlike lockList a missing list is no error here.
-   * @returns false when the list does not exist
+   * @returns the owner of the list, undefined when the list does not exist
    * @throws HttpError 409 when the list has another owner than expected
    */
-  private async lockListOfOwner(tx: DbTransaction, listId: string, expectedOwnerId?: string): Promise<boolean> {
+  private async lockListOfOwner(tx: DbTransaction, listId: string, expectedOwnerId?: string): Promise<string | undefined> {
     const [locked] = await tx
       .select({ ownerId: todoLists.ownerId })
       .from(todoLists)
       .where(eq(todoLists.listId, listId))
       .for("update");
-    if (!locked) return false;
+    if (!locked) return undefined;
     if (expectedOwnerId !== undefined && locked.ownerId !== expectedOwnerId) {
       throw HttpError.conflict("The list changed meanwhile, please try again");
     }
-    return true;
+    return locked.ownerId;
   }
 
   /**
-   * Deletes a list. Its todos go back to their creators (todos.list_id SET NULL), todos whose creator was deleted
-   * would then belong to nobody and are deleted. Members and invitations go with the list.
+   * Deletes a list. Its todos go back to their creators (todos.list_id SET NULL), but only to creators who are still
+   * in the list (owner or member): a former member would get back the todo with a discussion that went on without
+   * them, and would moderate it. Those todos are deleted, like the ones whose creator was deleted (they would belong
+   * to nobody). Their comments go with them. Members and invitations go with the list.
    * @param tx the running transaction (e.g. the deletion of the owner), otherwise an own one is used
    * @param expectedOwnerId the owner the role check of the request saw; checked again under the lock of the list
    * @returns undefined when the list does not exist
@@ -158,10 +160,20 @@ export class TodoListService extends BaseModule {
     // list waits for the list row (its foreign key check) and fails cleanly once the list is gone; a concurrent
     // deletion of a creator waits for this transaction, or this one for it, and the statements below see its result
     // (READ COMMITTED reads again per statement)
-    if (!(await this.lockListOfOwner(tx, listId, expectedOwnerId))) return undefined;
+    // every change of the members locks the list row as well, so the members read below stay as they are
+    const ownerId = await this.lockListOfOwner(tx, listId, expectedOwnerId);
+    if (ownerId === undefined) return undefined;
     await tx.select({ todoId: todos.todoId }).from(todos).where(eq(todos.listId, listId)).orderBy(asc(todos.todoId)).for("update");
 
-    await tx.delete(todos).where(and(eq(todos.listId, listId), isNull(todos.userId)));
+    const members = tx.select({ userId: todoListMembers.userId }).from(todoListMembers).where(eq(todoListMembers.listId, listId));
+    await tx
+      .delete(todos)
+      .where(
+        and(
+          eq(todos.listId, listId),
+          or(isNull(todos.userId), and(ne(todos.userId, ownerId), notInArray(todos.userId, members))),
+        ),
+      );
     const [list] = await tx.delete(todoLists).where(eq(todoLists.listId, listId)).returning();
     return list;
   }
