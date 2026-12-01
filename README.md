@@ -72,6 +72,7 @@ for all values with their defaults.
 | `ACCESS_TOKEN_TTL` | Lifetime of the access token as a number with a unit (`s`, `m`, `h`, `d`, `w`, `y`), default `15m` |
 | `REFRESH_TOKEN_TTL` / `REFRESH_TOKEN_TTL_MS` | Lifetime of the refresh token (`REFRESH_TOKEN_TTL_MS` is used) |
 | `REFRESH_TOKEN_MAX_PER_USER` | Maximum number of active logins per user, default `6`; the oldest are removed |
+| `REFRESH_TOKEN_FAMILY_MAX_AGE_MS` | Maximum lifetime of a login, however often its refresh token is rotated, default 30 days; a change applies to existing logins too |
 | `BCRYPT_SALT_ROUNDS` | Cost factor for bcrypt (min. 8) |
 | `TRUST_PROXY` | Number of reverse proxies in front of the API (default `0`), see [Request Limits](#request-limits) |
 | `RATE_LIMIT_PER_IP` / `RATE_LIMIT_WINDOW_MS` | Requests per IP (min. 100) within the time window |

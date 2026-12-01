@@ -127,6 +127,59 @@ describe("TokenService refresh tokens", () => {
   });
 
   // ---------------------------------------------------------------------------
+  // maximum age of a login (token family)
+  // ---------------------------------------------------------------------------
+  describe("maximum age of a login", () => {
+    const maxAge = env.REFRESH_TOKEN_FAMILY_MAX_AGE_MS;
+    const setFamilyCreatedAgo = async (token: string, agoMs: number) => {
+      const { familyId } = await getByToken(token);
+      await db
+        .update(refreshTokens)
+        .set({ familyCreatedAt: new Date(Date.now() - agoMs) })
+        .where(eq(refreshTokens.familyId, familyId));
+    };
+
+    it("should keep family_created_at when a token is rotated", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await setFamilyCreatedAgo(token, 3 * 24 * 60 * 60 * 1000);
+      const { familyCreatedAt } = await getByToken(token);
+
+      const { tokenPair } = await service.rotateRefreshToken(token);
+
+      expect((await getByToken(tokenPair.refreshToken)).familyCreatedAt).toEqual(familyCreatedAt);
+    });
+
+    it("should cap expires_at of a new token at the end of its family", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await setFamilyCreatedAgo(token, maxAge - 60 * 60 * 1000);
+
+      const { tokenPair } = await service.rotateRefreshToken(token);
+
+      const next = await getByToken(tokenPair.refreshToken);
+      expect(next.expiresAt.getTime()).toBeLessThanOrEqual(next.familyCreatedAt.getTime() + maxAge + 1000);
+    });
+
+    it("should reject a rotation after the end of the family and remove the family", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      // the token itself is still valid (e.g. the maximum age was lowered afterwards), only its login is too old
+      await setFamilyCreatedAgo(token, maxAge + 1000);
+
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_EXPIRED");
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
+    });
+
+    it("should reject a rotated token after the end of the family as expired and remove the family", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      await service.rotateRefreshToken(token);
+      await markUsedAgo(token, REFRESH_TOKEN_REUSE_GRACE_MS + 1000);
+      await setFamilyCreatedAgo(token, maxAge + 1000);
+
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_EXPIRED");
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // revocation
   // ---------------------------------------------------------------------------
   describe("revokeRefreshToken", () => {
@@ -281,15 +334,25 @@ describe("TokenService refresh tokens", () => {
       expect(await getByToken(otherUserToken)).toBeDefined();
     });
 
-    it("should only report an expired token as expired", async () => {
+    it("should detect the reuse of a rotated token after more than 24 hours", async () => {
       const token = await service.generateRefreshToken(testUser.userId);
-      await service.rotateRefreshToken(token);
+      const { tokenPair } = await service.rotateRefreshToken(token);
+      await markUsedAgo(token, 25 * 60 * 60 * 1000);
+
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_REUSED");
+      expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
+    });
+
+    it("should treat a rotated token as reused even when its own expiry has passed", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const { tokenPair } = await service.rotateRefreshToken(token);
       await db
         .update(refreshTokens)
         .set({ expiresAt: new Date(Date.now() - 1000), usedAt: new Date(Date.now() - 60_000) })
         .where(eq(refreshTokens.tokenHash, hash(token)));
 
-      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_EXPIRED");
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("REFRESH_TOKEN_REUSED");
+      expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
     });
   });
 
