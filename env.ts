@@ -30,6 +30,8 @@ export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_STAGE: z.enum(["dev", "test", "production"]).default("dev"),
   PORT: z.coerce.number().positive().default(3000),
+  // foreign origins that may call the api from a browser, comma separated (none by default: the frontend has the same
+  // origin); no wildcard, see parseAllowedOrigins
   ALLOWED_ORIGINS: z.string().default(""),
   // optional: additionally write the logs to this file (e.g. on a docker volume), they always go to stdout as well
   LOG_FILE: z.string().min(1).optional(),
@@ -43,7 +45,6 @@ export const envSchema = z.object({
     .string()
     .regex(/^\d+\s?(s|m|h|d|w|y)$/, "must be a number with a unit (s, m, h, d, w or y), e.g. 15m")
     .default("15m"),
-  REFRESH_TOKEN_TTL: z.string().default("7d"),
   REFRESH_TOKEN_TTL_MS: z.coerce
     .number()
     .positive()

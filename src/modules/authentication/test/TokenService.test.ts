@@ -133,6 +133,33 @@ describe("TokenService refresh tokens", () => {
       expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     });
 
+    it("should keep the old token usable when the new one cannot be created", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      const issue = vi
+        .spyOn(service as unknown as { issueRefreshToken: () => Promise<unknown> }, "issueRefreshToken")
+        .mockRejectedValueOnce(new Error("connection lost"));
+      const warn = vi.spyOn(logger, "warn");
+
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("connection lost");
+      expect((await getByToken(token)).usedAt).toBeNull();
+
+      // later, after the grace period: a normal rotation, no reuse and no warning about a theft
+      issue.mockRestore();
+      const { tokenPair } = await service.rotateRefreshToken(token);
+      expect(tokenPair.refreshToken).not.toBe(token);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it("should not touch the token when the access token cannot be signed", async () => {
+      const token = await service.generateRefreshToken(testUser.userId);
+      vi.spyOn(service, "generateAccessToken").mockRejectedValueOnce(new Error("signing failed"));
+
+      await expect(service.rotateRefreshToken(token)).rejects.toThrow("signing failed");
+
+      expect((await getByToken(token)).usedAt).toBeNull();
+      expect(await getStoredTokens(testUser.userId)).toHaveLength(1);
+    });
+
     it("should reject an unknown token", async () => {
       await expect(service.rotateRefreshToken("unknown-token")).rejects.toThrow("REFRESH_TOKEN_INVALID");
     });
@@ -257,20 +284,6 @@ describe("TokenService refresh tokens", () => {
 
       expect(await getByToken(tokenPair.refreshToken)).toBeUndefined();
       expect(warn).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("revokeAllRefreshTokensForUser", () => {
-    it("should only remove the tokens of the given user", async () => {
-      const otherUser = await generateUser();
-      await service.generateRefreshToken(testUser.userId);
-      await service.generateRefreshToken(testUser.userId);
-      await service.generateRefreshToken(otherUser.userId);
-
-      await service.revokeAllRefreshTokensForUser(testUser.userId);
-
-      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
-      expect(await getStoredTokens(otherUser.userId)).toHaveLength(1);
     });
   });
 

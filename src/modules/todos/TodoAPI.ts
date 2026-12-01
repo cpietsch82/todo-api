@@ -215,8 +215,10 @@ export class TodoAPI extends APIModule {
 
   private async deleteTodo(req: TypedRequestParams<TodoByIdParams>, res: Response) {
     const { todoId } = req.params;
+    // loaded by requireTodoDeleteAccess, which answers 404 for an unknown todo; checked once more under the locks
+    const todo = req.todo!;
 
-    const deletedTodo = await this.todoService.deleteTodo(todoId);
+    const deletedTodo = await this.todoService.deleteTodo(todoId, req.user!, todo.listId);
     // deleted by someone else after the access check
     if (!deletedTodo) return res.respondNotFound();
     res.json(deletedTodo);

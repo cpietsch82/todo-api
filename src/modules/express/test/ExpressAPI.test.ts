@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import request from "supertest";
 import type { Server } from "node:http";
 import type { Express, Request, Response } from "express";
-import { ExpressAPI } from "@modules/express/Express";
+import { ExpressAPI, parseAllowedOrigins } from "@modules/express/Express";
 import { VersionService } from "@modules/express/VersionService";
 import { db } from "@/db";
 import { logger } from "@/utils/logger";
@@ -188,6 +188,17 @@ describe("ExpressAPI", () => {
     });
   });
 
+  describe("parseAllowedOrigins", () => {
+    it("should read a comma separated list and ignore spaces and empty entries", () => {
+      expect(parseAllowedOrigins("https://a.example, https://b.example ,,")).toEqual(["https://a.example", "https://b.example"]);
+    });
+
+    it("should allow no foreign origin when nothing is configured", () => {
+      expect(parseAllowedOrigins("")).toEqual([]);
+      expect(parseAllowedOrigins(" , ")).toEqual([]);
+    });
+  });
+
   describe("GET /api/health", () => {
     it("should return the status without authentication", async () => {
       const response = await request(server).get("/api/health");
@@ -200,11 +211,17 @@ describe("ExpressAPI", () => {
 
     it("should return 503 when the database is unreachable", async () => {
       vi.spyOn(db, "execute").mockRejectedValueOnce(new Error("connection refused"));
+      const error = vi.spyOn(logger, "error");
 
       const response = await request(server).get("/api/health");
 
       expect(response.status).toBe(503);
       expect(response.body).toMatchObject({ status: "degraded", db: "unreachable" });
+      // under err, so the error serializer of the logger (which removes query values) is used
+      expect(error).toHaveBeenCalledWith(
+        { err: expect.objectContaining({ message: "connection refused" }) },
+        "Health check: database unreachable",
+      );
     });
   });
 
@@ -353,6 +370,12 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-methods/items/42");
 
       expect(response.body).toEqual({ itemId: "item-42" });
+    });
+
+    it("should not serve the api routes without the /api prefix (the test setup has called listen())", async () => {
+      const response = await request(server).get("/health");
+
+      expect(response.status).toBe(404);
     });
 
     it("should return 404 for an unknown route outside of the api", async () => {

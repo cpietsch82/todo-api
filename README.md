@@ -22,7 +22,8 @@ comments with live updates.
 **Authentication & Authorization**
 - **Jose** - signing and verifying JWT access tokens (HS256, only tokens issued by this API for this API are accepted)
 - **bcrypt** - password hashing
-- Opaque **refresh tokens**, stored hashed (SHA-256) in the `refresh_tokens` table and rotated on every use.
+- Opaque **refresh tokens**, stored hashed (SHA-256) in the `refresh_tokens` table and rotated on every use. A rotation
+  marks the old token and creates the new one in one transaction, so a failure in between leaves the old token usable.
   Presenting a rotated token again after a short grace period revokes the whole login (token family), and so does a
   logout. A login ends after a fixed maximum age (`REFRESH_TOKEN_FAMILY_MAX_AGE_MS`, 30 days), however often it is
   rotated. An hourly job removes expired tokens and every token of a login after its maximum age; rotated tokens are
@@ -69,12 +70,12 @@ for all values with their defaults.
 | `APP_STAGE` | `dev`, `test` or `production` (default `dev`; the docker image sets `production`) |
 | `PORT` | Port of the API (default `3000`) |
 | `DATABASE_URL` | Must start with `postgresql://` (not needed for tests) |
-| `ALLOWED_ORIGINS` | Comma separated list of allowed CORS origins |
+| `ALLOWED_ORIGINS` | Comma separated list of foreign origins that may call the API from a browser (CORS); none by default, the frontend uses the same origin. No wildcard |
 | `LOG_FILE` | Optional path of a log file, written in addition to stdout (rotated daily or at 10 MB, newest 14 files kept) |
 | `LOG_LEVEL` | `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
 | `ACCESS_TOKEN_SECRET` | Signs the JWT access tokens. In production at least 32 characters and no placeholder are required (e.g. `openssl rand -base64 48`) |
 | `ACCESS_TOKEN_TTL` | Lifetime of the access token as a number with a unit (`s`, `m`, `h`, `d`, `w`, `y`), default `15m` |
-| `REFRESH_TOKEN_TTL` / `REFRESH_TOKEN_TTL_MS` | Lifetime of the refresh token (`REFRESH_TOKEN_TTL_MS` is used) |
+| `REFRESH_TOKEN_TTL_MS` | Lifetime of a refresh token in ms (default 7 days); a login ends after `REFRESH_TOKEN_FAMILY_MAX_AGE_MS` at the latest |
 | `REFRESH_TOKEN_MAX_PER_USER` | Maximum number of active logins per user, default `6`; the oldest are removed |
 | `REFRESH_TOKEN_FAMILY_MAX_AGE_MS` | Maximum lifetime of a login, however often its refresh token is rotated, default 30 days; a change applies to existing logins too |
 | `BCRYPT_SALT_ROUNDS` | Cost factor for bcrypt (min. 8) |
@@ -136,7 +137,12 @@ A todo either belongs to a list or only to its creator. All access rules live in
 - Lists are shared by invitation (only the owner invites), members can leave, and the owner can transfer the list.
   Limits against abuse (lists per user, todos per list, members, open invitations) are defined in
   `src/modules/todo-lists/limits.ts`.
-- The discussion of a todo is moderated by the list owner (or the creator of a todo without list) and admins.
+- The discussion of a todo is moderated by the list owner (or the creator of a todo without list) and admins:
+  they can remove comments (a placeholder stays visible). Only the author can change a comment, admins included.
+- A todo that leaves its list (the list is deleted, or the todo is taken out) goes back to its creator, but only to a
+  creator who is still in the list. A former member would get the discussion that went on without them: their todos
+  are deleted with the list and cannot be taken out (409), like the todos of deleted users. Moving them into another
+  list stays possible.
 
 ### Roles and permissions
 
@@ -181,6 +187,10 @@ at a time.
 A deploy that does not become healthy is rolled back: the updater puts the previous `API_IMAGE_TAG` line of
 `deploy.env` back exactly as it was (also a tag written by hand, e.g. `latest`) and starts the API from it. When it
 changes `deploy.env`, the file keeps its owner and mode, so it stays editable on the host without `sudo`.
+Migrations are not rolled back (drizzle has no down migrations; a failed migration changes nothing, all pending ones
+run in one transaction). When the failed version did apply migrations, the updater still rolls back, so the API stays
+reachable, but the operation says so: the previous version then runs on the newer schema until a fixed version is
+deployed.
 
 | Route | Permission | Description |
 |---|---|---|
@@ -274,7 +284,6 @@ todo-api/
 │   │   ├── core/
 │   │   │   ├── BaseModule.ts       # Base class for all modules (dependsOn)
 │   │   │   ├── APIModule.ts        # Base class for modules that expose Express routes
-│   │   │   ├── StorageModule.ts    # Generic base for database backed modules
 │   │   │   ├── moduleLoader.ts     # Finds and loads all *API.ts / *Service.ts files at startup
 │   │   │   └── resolveModule.ts    # Creates the module singletons, detects dependency cycles
 │   │   ├── express/                # ExpressAPI (app setup, routing, response helpers), VersionService

@@ -274,6 +274,33 @@ describe("TodoListAPI", () => {
       expect(stored.listId).toBeNull();
     });
 
+    it("should not give a todo back to a member who was removed before the list was deleted", async () => {
+      const list = await createList(owner.userId);
+      await addMember(list.listId, member.userId, "editor");
+      const todo = await generateTodo(member.userId, { listId: list.listId });
+      const ownerHeader = await createAuthHeader(owner);
+
+      const removed = await request(server).delete(`/api/todo-lists/${list.listId}/members/${member.userId}`).set(ownerHeader);
+      const deleted = await request(server).delete(`/api/todo-lists/${list.listId}`).set(ownerHeader);
+
+      expect([removed.status, deleted.status]).toEqual([200, 200]);
+      expect(await db.select().from(todos).where(eq(todos.todoId, todo.todoId))).toHaveLength(0);
+    });
+
+    it("should not give a todo back to a member who left the list", async () => {
+      const list = await createList(owner.userId);
+      await addMember(list.listId, member.userId, "viewer");
+      const todo = await generateTodo(member.userId, { listId: list.listId });
+
+      const left = await request(server)
+        .delete(`/api/todo-lists/${list.listId}/members/${member.userId}`)
+        .set(await createAuthHeader(member));
+      await request(server).delete(`/api/todo-lists/${list.listId}`).set(await createAuthHeader(owner));
+
+      expect(left.status).toBe(200);
+      expect(await db.select().from(todos).where(eq(todos.todoId, todo.todoId))).toHaveLength(0);
+    });
+
     it("should not let a stranger delete the list", async () => {
       const list = await createList(owner.userId);
 

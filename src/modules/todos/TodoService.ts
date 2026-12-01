@@ -142,7 +142,7 @@ export class TodoService extends BaseModule {
    * @param expectedListId the list of the todo as the access check saw it
    * @returns undefined when the todo does not exist (anymore)
    * @throws HttpError 404 unknown target list, 403 missing rights, 409 todo moved meanwhile, full target, or a todo
-   *   without creator that should leave its list
+   *   without creator, or of a former member, that should leave its list
    */
   async updateTodo(
     todoId: string,
@@ -181,6 +181,12 @@ export class TodoService extends BaseModule {
         if (updateData.listId === null && current.userId === null) {
           throw HttpError.conflict("A todo of a deleted user cannot leave its list");
         }
+        // without a list the todo goes back to its creator: not to a former member, who would get the discussion that
+        // went on without them and moderate it. The source list is locked, like every change of its members
+        if (updateData.listId === null && expectedListId !== null) {
+          const role = await this.todoListService.getListRole(lockedLists.get(expectedListId)!, { id: current.userId! }, tx);
+          if (!role) throw HttpError.conflict("The creator is no longer a member of the list");
+        }
 
         const [todo] = await tx
           .update(todos)
@@ -211,11 +217,36 @@ export class TodoService extends BaseModule {
     return locked;
   }
 
-  /** @returns undefined when the todo does not exist (anymore) */
-  async deleteTodo(todoId: string): Promise<Todo | undefined> {
-    const [todo] = await db.delete(todos).where(eq(todos.todoId, todoId)).returning();
+  /**
+   * Deletes a todo and checks the right again under the locks (lock order: the list, then the todo), like updateTodo:
+   * the todo may have been moved into another list, or the role of the user lowered, after the access check.
+   * @param user who deletes the todo
+   * @param expectedListId the list of the todo as the access check saw it
+   * @returns undefined when the todo does not exist (anymore)
+   * @throws HttpError 409 when the todo was moved meanwhile, 403 when the right is gone
+   */
+  async deleteTodo(todoId: string, user: AccessingUser, expectedListId: string | null): Promise<Todo | undefined> {
+    return withRetryOnDeadlock(() =>
+      db.transaction(async (tx) => {
+        // a list deleted meanwhile is no error here: the todo then lost its list, which is answered with 409 below
+        if (expectedListId) await tx.select({ listId: todoLists.listId }).from(todoLists).where(eq(todoLists.listId, expectedListId)).for("update");
 
-    return todo;
+        const [current] = await tx
+          .select({ userId: todos.userId, listId: todos.listId })
+          .from(todos)
+          .where(eq(todos.todoId, todoId))
+          .for("update");
+        if (!current) return undefined;
+
+        if (current.listId !== expectedListId) throw HttpError.conflict("The list changed meanwhile, please try again");
+        if (!(await this.canDeleteTodo(current, user, tx))) {
+          throw HttpError.forbidden("Deleting a todo of a list needs the role owner, or editor for an own todo");
+        }
+
+        const [todo] = await tx.delete(todos).where(eq(todos.todoId, todoId)).returning();
+        return todo;
+      }),
+    );
   }
 }
 

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { todos, users, type User } from "@/db/schema";
+import { todoComments } from "@modules/todos/schema/todo.comment.schema";
 import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
 import { TodoListService } from "@modules/todo-lists/TodoListService";
 import { hasListRole } from "@modules/todo-lists/listRoles";
@@ -103,6 +104,24 @@ describe("TodoListService", () => {
       expect(await todoById(memberTodo.todoId)).toMatchObject({ listId: null, userId: member.userId });
       expect(await todoById(todoOfDeletedUser.todoId)).toBeUndefined();
       expect(await db.select().from(todoListMembers)).toHaveLength(0);
+    });
+
+    it("should delete the todos of former members instead of giving them back with the later discussion", async () => {
+      await addMember(list.listId, member.userId, "editor");
+      const removed = await generateUser();
+      const todoOfRemoved = await generateTodo(removed.userId, { listId: list.listId });
+      const memberTodo = await generateTodo(member.userId, { listId: list.listId });
+      // written after the creator had left the list
+      const [comment] = await db
+        .insert(todoComments)
+        .values({ todoId: todoOfRemoved.todoId, userId: member.userId, comment: "nur für die Liste" })
+        .returning();
+
+      await service.deleteList(list.listId);
+
+      expect(await todoById(todoOfRemoved.todoId)).toBeUndefined();
+      expect(await db.select().from(todoComments).where(eq(todoComments.commentId, comment.commentId))).toHaveLength(0);
+      expect(await todoById(memberTodo.todoId)).toMatchObject({ listId: null, userId: member.userId });
     });
 
     it("should return undefined for a list that does not exist", async () => {

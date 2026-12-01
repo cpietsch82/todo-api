@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import type { Server } from "node:http";
 import { APIModule } from "@modules/core/APIModule";
 import { BaseModule } from "@modules/core/BaseModule";
-import { StorageModule } from "@modules/core/StorageModule";
 import { DependencyCycleError } from "@modules/core/resolveModule";
 import { findModuleFiles, loadModules } from "@modules/core/moduleLoader";
 import { TodoListContactAPI } from "@modules/todo-lists/TodoListContactAPI";
@@ -88,7 +87,7 @@ describe("moduleLoader", () => {
   });
 
   it("should ignore exports that are no module classes", () => {
-    expect(loadModules([{ answer: 42, fn: () => 1, APIModule, BaseModule, StorageModule }])).toEqual([]);
+    expect(loadModules([{ answer: 42, fn: () => 1, APIModule, BaseModule }])).toEqual([]);
   });
 
   it("should load a module whose constructor has an optional parameter", () => {
