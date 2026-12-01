@@ -53,6 +53,18 @@ export const BODY_LIMIT = "100kb";
  * Tells express how many reverse proxies are in front of the API, so `req.ip` (and with it the rate limit)
  * uses the client IP from X-Forwarded-For. Never use `true` here: then the header can be forged by any client.
  */
+/**
+ * The origins of ALLOWED_ORIGINS (comma separated, spaces and empty entries ignored). Without any, no foreign origin
+ * may call the api from a browser; the own frontend uses the same origin and needs none. A wildcard is not supported:
+ * the api allows credentials (the refresh token cookie), which browsers never combine with "*".
+ */
+export function parseAllowedOrigins(value: string): string[] {
+  return value
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
+
 export function configureTrustProxy(app: Express, trustedProxies: number): void {
   app.set("trust proxy", trustedProxies > 0 ? trustedProxies : false);
 }
@@ -159,9 +171,10 @@ export class ExpressAPI extends BaseModule {
     // security headers
     this.app.use(helmet());
     // CORS - cross origin resource sharing
+    const allowedOrigins = parseAllowedOrigins(env.ALLOWED_ORIGINS);
     this.app.use(
       cors({
-        origin: env.ALLOWED_ORIGINS?.split(",") || "*",
+        origin: allowedOrigins.length > 0 ? allowedOrigins : false,
         credentials: true,
         methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
         // X-Auth-Transport: the client asks for the refresh token as cookie, see refreshTokenCookie.ts
@@ -194,7 +207,9 @@ export class ExpressAPI extends BaseModule {
     this.router.use(authenticate);
     this.router.use(this.preAuthRouter);
     this.router.use(requireAuthentication());
-    this.router.use(globalErrorHandler("Unhandled auth verification"));
+    // errors of the authentication and of the public routes (auth, health, version); the routes of the modules are
+    // added to the router later, their errors go on to the error handler of the app below
+    this.router.use(globalErrorHandler("Unhandled error in a public route or the authentication"));
     this.router.use(additionalRequestDetailsForTesting);
 
     // use api sub route per default
@@ -218,7 +233,8 @@ export class ExpressAPI extends BaseModule {
           uptime: process.uptime(),
         });
       } catch (error) {
-        this.logger.error({ error }, "Health check: database unreachable");
+        // under err, so the serializer of the logger removes the values of a failed query
+        this.logger.error({ err: error }, "Health check: database unreachable");
         res.status(503).json({
           status: "degraded",
           db: "unreachable",
@@ -374,7 +390,8 @@ export class ExpressAPI extends BaseModule {
   }
 
   public listen(port: number = env.PORT, callback?: () => void): http.Server {
-    this.app.use(this.router);
+    // the router is already mounted under /api (setupMiddleware); mounting it here again would serve every route
+    // without the prefix (and without the api rate limit) as soon as the 404 handler moved behind it
     this.server = http.createServer(this.app);
 
     this.server.listen(port, () => {

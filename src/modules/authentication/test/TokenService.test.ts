@@ -287,20 +287,6 @@ describe("TokenService refresh tokens", () => {
     });
   });
 
-  describe("revokeAllRefreshTokensForUser", () => {
-    it("should only remove the tokens of the given user", async () => {
-      const otherUser = await generateUser();
-      await service.generateRefreshToken(testUser.userId);
-      await service.generateRefreshToken(testUser.userId);
-      await service.generateRefreshToken(otherUser.userId);
-
-      await service.revokeAllRefreshTokensForUser(testUser.userId);
-
-      expect(await getStoredTokens(testUser.userId)).toHaveLength(0);
-      expect(await getStoredTokens(otherUser.userId)).toHaveLength(1);
-    });
-  });
-
   describe("deleteExpiredRefreshTokens", () => {
     it("should remove only expired tokens and return their count", async () => {
       const expired = await service.generateRefreshToken(testUser.userId);

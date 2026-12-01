@@ -26,7 +26,6 @@ import {
   requireTodoAccess,
   requireTodoCommentDeleteAccess,
   requireTodoCommentEditAccess,
-  requireTodoCommentOwnership,
   requireTodoCommentReadAccess,
 } from "@/middleware/permissions";
 
@@ -40,7 +39,6 @@ export class TodoCommentAPI extends APIModule {
   }
 
   protected initializeRoutes(): void {
-    const requireCommentOwner = requireTodoCommentOwnership(this.todoCommentService);
     // a comment can be written on every todo the user may see, not only on own ones: that makes a discussion
     const requireAccessToCommentedTodo = requireTodoAccess((req) => req.body?.commentRecord?.todoId);
 
@@ -57,7 +55,8 @@ export class TodoCommentAPI extends APIModule {
       "/:commentId",
       validateParams(todoCommentByIdSchema),
       requirePermissions("todo-comments:read"),
-      requireCommentOwner,
+      // like the discussion and the replies: whoever may see the todo
+      requireTodoCommentReadAccess(),
       typedHandler(this.getTodoCommentById.bind(this)),
     );
     this.router.post(
@@ -97,7 +96,8 @@ export class TodoCommentAPI extends APIModule {
   private async getTodoCommentById(req: TypedRequestParams<TodoCommentByIdParams>, res: Response) {
     const { commentId } = req.params;
     const todoComment = await this.todoCommentService.getTodoCommentById(commentId);
-    if (!todoComment) return res.respondNotFound();
+    // a removed comment is only a placeholder in its discussion, alone it is gone (its row still names the author)
+    if (!todoComment || todoComment.deletedAt) return res.respondNotFound();
     res.status(200).json(todoComment);
   }
 

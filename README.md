@@ -70,12 +70,12 @@ for all values with their defaults.
 | `APP_STAGE` | `dev`, `test` or `production` (default `dev`; the docker image sets `production`) |
 | `PORT` | Port of the API (default `3000`) |
 | `DATABASE_URL` | Must start with `postgresql://` (not needed for tests) |
-| `ALLOWED_ORIGINS` | Comma separated list of allowed CORS origins |
+| `ALLOWED_ORIGINS` | Comma separated list of foreign origins that may call the API from a browser (CORS); none by default, the frontend uses the same origin. No wildcard |
 | `LOG_FILE` | Optional path of a log file, written in addition to stdout (rotated daily or at 10 MB, newest 14 files kept) |
 | `LOG_LEVEL` | `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
 | `ACCESS_TOKEN_SECRET` | Signs the JWT access tokens. In production at least 32 characters and no placeholder are required (e.g. `openssl rand -base64 48`) |
 | `ACCESS_TOKEN_TTL` | Lifetime of the access token as a number with a unit (`s`, `m`, `h`, `d`, `w`, `y`), default `15m` |
-| `REFRESH_TOKEN_TTL` / `REFRESH_TOKEN_TTL_MS` | Lifetime of the refresh token (`REFRESH_TOKEN_TTL_MS` is used) |
+| `REFRESH_TOKEN_TTL_MS` | Lifetime of a refresh token in ms (default 7 days); a login ends after `REFRESH_TOKEN_FAMILY_MAX_AGE_MS` at the latest |
 | `REFRESH_TOKEN_MAX_PER_USER` | Maximum number of active logins per user, default `6`; the oldest are removed |
 | `REFRESH_TOKEN_FAMILY_MAX_AGE_MS` | Maximum lifetime of a login, however often its refresh token is rotated, default 30 days; a change applies to existing logins too |
 | `BCRYPT_SALT_ROUNDS` | Cost factor for bcrypt (min. 8) |
@@ -284,7 +284,6 @@ todo-api/
 │   │   ├── core/
 │   │   │   ├── BaseModule.ts       # Base class for all modules (dependsOn)
 │   │   │   ├── APIModule.ts        # Base class for modules that expose Express routes
-│   │   │   ├── StorageModule.ts    # Generic base for database backed modules
 │   │   │   ├── moduleLoader.ts     # Finds and loads all *API.ts / *Service.ts files at startup
 │   │   │   └── resolveModule.ts    # Creates the module singletons, detects dependency cycles
 │   │   ├── express/                # ExpressAPI (app setup, routing, response helpers), VersionService

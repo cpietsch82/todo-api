@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { NextFunction, Request, Response } from "express";
-import { requireAuthentication, requireListRole, requirePermissions, requireSelf } from "@/middleware/permissions";
+import { requireAuthentication, requireListRole, requirePermissions } from "@/middleware/permissions";
 import type { TodoListService } from "@modules/todo-lists/TodoListService";
 import type { ListRole, TodoList } from "@modules/todo-lists/schema/todo-list.schema";
 import type { Permission } from "@modules/authorization/permissions";
@@ -86,53 +86,6 @@ describe("permission middleware", () => {
 
       expect(res.respondAuthorizationRequired).toHaveBeenCalledOnce();
       expect(res.respondAuthorizationInsufficient).not.toHaveBeenCalled();
-      expect(next).not.toHaveBeenCalled();
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // requireSelf
-  // ---------------------------------------------------------------------------
-  describe("requireSelf", () => {
-    it("should call next when the user accesses their own resource", () => {
-      const { req, res, next } = createMocks({ params: { userId: "user-1" } });
-
-      requireSelf()(req, res, next);
-
-      expect(next).toHaveBeenCalledOnce();
-    });
-
-    it("should call next for an admin accessing another user", () => {
-      const { req, res, next } = createMocks({ permissions: ["admin:all"], params: { userId: "other" } });
-
-      requireSelf()(req, res, next);
-
-      expect(next).toHaveBeenCalledOnce();
-    });
-
-    it("should respond with 403 when accessing another user without admin rights", () => {
-      const { req, res, next } = createMocks({ params: { userId: "other" } });
-
-      requireSelf()(req, res, next);
-
-      expect(res.respondAuthorizationInsufficient).toHaveBeenCalledOnce();
-      expect(next).not.toHaveBeenCalled();
-    });
-
-    it("should support a custom parameter name", () => {
-      const { req, res, next } = createMocks({ params: { ownerId: "user-1" } });
-
-      requireSelf("ownerId")(req, res, next);
-
-      expect(next).toHaveBeenCalledOnce();
-    });
-
-    it("should respond with 401 for an unauthenticated request", () => {
-      const { req, res, next } = createMocks({ authenticated: false, params: { userId: "user-1" } });
-
-      requireSelf()(req, res, next);
-
-      expect(res.respondAuthorizationRequired).toHaveBeenCalledOnce();
       expect(next).not.toHaveBeenCalled();
     });
   });

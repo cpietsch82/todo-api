@@ -278,7 +278,7 @@ describe("TodoCommentAPI", () => {
       expect(response.status).toBe(400);
     });
 
-    it("should return 403 for a comment owned by another user", async () => {
+    it("should return 403 for a comment on a todo the user cannot see", async () => {
       const otherUser = await generateUser();
       const otherTodo = await generateTodo(otherUser.userId, { title: "Foreign Todo" });
       const foreignComment = await generateTodoComment(otherTodo.todoId, otherUser.userId, {
@@ -290,6 +290,29 @@ describe("TodoCommentAPI", () => {
         .set(await createAuthHeader(testUser));
 
       expect(response.status).toBe(403);
+    });
+
+    it("should return the comment of someone else to whoever may see the todo, like the discussion does", async () => {
+      const otherUser = await generateUser();
+      const otherComment = await generateTodoComment(testTodo.todoId, otherUser.userId, { comment: "Reply of a guest" });
+
+      const response = await request(server)
+        .get(`/api/todo-comments/${otherComment.commentId}`)
+        .set(await createAuthHeader(testUser));
+
+      expect(response.status).toBe(200);
+      expect(response.body.comment).toBe("Reply of a guest");
+    });
+
+    it("should return 404 for a removed comment, the placeholder tells nothing about it", async () => {
+      const own = await generateTodoComment(testTodo.todoId, testUser.userId, { comment: "Removed later" });
+      await db.update(todoComments).set({ deletedAt: new Date(), comment: null }).where(eq(todoComments.commentId, own.commentId));
+
+      const response = await request(server)
+        .get(`/api/todo-comments/${own.commentId}`)
+        .set(await createAuthHeader(testUser));
+
+      expect(response.status).toBe(404);
     });
   });
 

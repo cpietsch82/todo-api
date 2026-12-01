@@ -1,11 +1,13 @@
+import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
-import { db, migrationClient } from "./index";
+import { migrationClient } from "./index";
 import { logger } from "@/utils/logger";
 
 async function main() {
   logger.info("Running migrations...");
 
-  await migrate(db, { migrationsFolder: "./drizzle" });
+  // its own client with a single connection, which is closed again below (the query client of the api is not needed)
+  await migrate(drizzle(migrationClient), { migrationsFolder: "./drizzle" });
 
   logger.info("Migrations complete!");
 

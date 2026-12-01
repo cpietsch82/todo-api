@@ -117,24 +117,6 @@ export function requireAnyFreshPermission(...candidates: Permission[]): RequestH
 }
 
 /**
- * Requires the current user to access their own user resource unless they are
- * an admin.
- */
-export function requireSelf(paramName = "userId"): RequestHandler {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const user = getAuthenticatedUser(req, res);
-    if (!user) return;
-
-    if (hasPermission(user.permissions, "admin:all") || req.params[paramName] === user.id) {
-      next();
-      return;
-    }
-
-    res.respondAuthorizationInsufficient("You are not allowed to access this user", true);
-  };
-}
-
-/**
  * Creates a reusable ownership middleware that allows admins to bypass the
  * owner check and otherwise compares the resolved owner id with the current
  * user id.
@@ -223,21 +205,6 @@ export function requireTodoEditAccess(todoService: TodoService = resolveModule(T
 /** Requires the right to delete the todo of the route (TodoService.canDeleteTodo). */
 export function requireTodoDeleteAccess(todoService: TodoService = resolveModule(TodoService)): RequestHandler {
   return createTodoAccessCheck((service, todo, user) => service.canDeleteTodo(todo, user), todoIdFromParams, todoService);
-}
-
-/**
- * Requires ownership of the referenced todo comment or admin privileges.
- */
-export function requireTodoCommentOwnership(
-  todoCommentService: TodoCommentService = resolveModule(TodoCommentService),
-): RequestHandler {
-  return createOwnershipMiddleware(
-    async (req) => {
-      const todoComment = await todoCommentService.getTodoCommentById(req.params.commentId as string);
-      return todoComment?.userId ?? undefined;
-    },
-    "You are not allowed to access this todo comment",
-  );
 }
 
 type TodoCommentCheck = (comment: TodoComment, todo: Todo, user: AccessingUser) => Promise<boolean>;

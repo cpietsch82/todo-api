@@ -291,10 +291,6 @@ class TokenService extends BaseModule {
     }
   }
 
-  async revokeAllRefreshTokensForUser(id: string): Promise<void> {
-    await db.delete(refreshTokens).where(eq(refreshTokens.userId, id));
-  }
-
   /**
    * Removes unused tokens that expired and every token of a login after its maximum age, e.g. to be called by a
    * cleanup job. Used (rotated) tokens are kept as long as their login lives, so their reuse is always detected.

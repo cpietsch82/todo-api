@@ -4,9 +4,8 @@ import { BaseModule } from "@modules/core/BaseModule";
 import { resolveModules, type ModuleClass } from "@modules/core/resolveModule";
 import { logger } from "@/utils/logger";
 import { APIModule } from "@modules/core/APIModule";
-import { StorageModule } from "@modules/core/StorageModule";
 
-const ABSTRACT_BASES = new Set<unknown>([APIModule, StorageModule]);
+const ABSTRACT_BASES = new Set<unknown>([APIModule]);
 
 /**
  * Finds all files named *API.ts or *Service.ts (or *.js once compiled) below the modules directory, as absolute, sorted paths.
