@@ -106,6 +106,23 @@ describe("logger", () => {
     });
   });
 
+  describe("redaction of cookies", () => {
+    it("should censor the cookies of a request and the cookies a response sets", () => {
+      const { log, output } = createCollectingLogger();
+
+      log.info(
+        {
+          req: { headers: { cookie: "refresh_token=cookiesecret" } },
+          res: { headers: { "set-cookie": ["refresh_token=newcookiesecret; HttpOnly"] } },
+        },
+        "test",
+      );
+
+      expect(output()).not.toContain("cookiesecret");
+      expect(output()).toContain("[REDACTED]");
+    });
+  });
+
   describe("real database error", () => {
     it("should not log the values of a failed insert", async () => {
       const existing = await generateUser({ email: "leaky.address@test.com", username: "leakyusername" });

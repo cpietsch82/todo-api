@@ -151,6 +151,9 @@ export const loggerOptions: pino.LoggerOptions = {
       "authorization",
       "*.authorization",
       "req.headers.authorization",
+      // the refresh token as cookie (see refreshTokenCookie.ts)
+      "req.headers.cookie",
+      'res.headers["set-cookie"]',
     ],
     censor: REDACTED,
   },
