@@ -1,10 +1,11 @@
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { APIModule } from "../core/APIModule";
 import { AuthenticationService } from "./AuthenticationService";
 import { TypedRequestBody } from "../express/Express";
 import { validateBody } from "@/middleware/validate";
 import { RegisterBody, registerSchema, loginSchema, LoginBody, refreshSchema, RefreshBody } from "./schema/authentication.schema";
-import TokenService from "./TokenService";
+import TokenService, { TokenPair } from "./TokenService";
+import { setRefreshTokenCookie, wantsCookieTransport } from "./refreshTokenCookie";
 import {
   createLoginAccountRateLimiter,
   createLoginRateLimiter,
@@ -44,14 +45,29 @@ export class AuthenticationAPI extends APIModule {
   }
 
   /**
+   * Answers with the new tokens. A client that asked for the cookie gets the refresh token only as cookie,
+   * every other client gets it in the body as before.
+   */
+  private sendTokens(req: Request, res: Response, status: number, tokenPair: TokenPair, extra: object = {}) {
+    const { accessToken, refreshToken, refreshTokenExpiresAt } = tokenPair;
+
+    if (wantsCookieTransport(req)) {
+      setRefreshTokenCookie(req, res, refreshToken, refreshTokenExpiresAt);
+      res.status(status).json({ ...extra, accessToken });
+      return;
+    }
+
+    res.status(status).json({ ...extra, accessToken, refreshToken });
+  }
+
+  /**
    * Register a new user and returns a jwt token for authentication
    */
   private async register(req: TypedRequestBody<RegisterBody>, res: Response) {
     const { email, username, password, firstName, lastName } = req.body;
     const { user, tokenPair } = await this.authenticationService.register(email, username, password, firstName, lastName);
 
-    const { accessToken, refreshToken } = tokenPair;
-    res.status(201).json({ message: "User created", user, accessToken, refreshToken });
+    this.sendTokens(req, res, 201, tokenPair, { message: "User created", user });
   }
 
   /**
@@ -60,9 +76,9 @@ export class AuthenticationAPI extends APIModule {
   private async login(req: TypedRequestBody<LoginBody>, res: Response) {
     const { email, password } = req.body;
 
-    const { accessToken, refreshToken } = await this.authenticationService.login(email, password);
+    const tokenPair = await this.authenticationService.login(email, password);
 
-    res.status(201).json({ accessToken, refreshToken });
+    this.sendTokens(req, res, 201, tokenPair);
   }
 
   /**
@@ -72,7 +88,7 @@ export class AuthenticationAPI extends APIModule {
     const { refreshToken } = req.body;
 
     const tokenPair = await this.authenticationService.rotateRefreshToken(refreshToken);
-    res.json(tokenPair);
+    this.sendTokens(req, res, 200, tokenPair);
   }
 
   /**
