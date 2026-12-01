@@ -205,6 +205,25 @@ describe("AuthAPI refresh token cookie", () => {
       expect((await refreshWithCookie(token)).status).toBe(401);
     });
 
+    it("refresh and logout with the header need no body at all", async () => {
+      const token = await cookieLogin();
+
+      const refreshed = await request(server)
+        .post("/api/auth/refresh")
+        .set(COOKIE_MODE)
+        .set("Cookie", `refresh_token=${token}`);
+      expect(refreshed.status).toBe(200);
+      const newToken = tokenOf(refreshCookieLine(refreshed)!);
+
+      const loggedOut = await request(server)
+        .post("/api/auth/logout")
+        .set(COOKIE_MODE)
+        .set("Cookie", `refresh_token=${newToken}`);
+      expect(loggedOut.status).toBe(200);
+      expectClearedCookie(loggedOut);
+      expect(await getRow(newToken)).toBeUndefined();
+    });
+
     it("refresh with the header but without a cookie answers 401", async () => {
       const response = await request(server).post("/api/auth/refresh").set(COOKIE_MODE).send({});
 

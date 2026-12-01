@@ -28,9 +28,15 @@ import {
   createTokenRateLimiter,
 } from "@/middleware/rateLimit";
 
-/** the body has to contain the refresh token, unless the client sends it as cookie */
+/**
+ * The body has to contain the refresh token, unless the client sends it as cookie. Then it may also send no body at
+ * all, which leaves req.body undefined.
+ */
 function validateRefreshBody(req: Request, res: Response, next: NextFunction) {
-  return validateBody(wantsCookieTransport(req) ? cookieModeRefreshSchema : refreshSchema)(req, res, next);
+  if (!wantsCookieTransport(req)) return validateBody(refreshSchema)(req, res, next);
+
+  req.body ??= {};
+  return validateBody(cookieModeRefreshSchema)(req, res, next);
 }
 
 /** the refresh token of the body, in cookie mode the one of the cookie when the body has none */
