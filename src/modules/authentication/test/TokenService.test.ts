@@ -73,6 +73,21 @@ describe("TokenService refresh tokens", () => {
   });
 
   // ---------------------------------------------------------------------------
+  // generateTokenPair
+  // ---------------------------------------------------------------------------
+  describe("generateTokenPair", () => {
+    it("should tell when the refresh token expires, so a cookie can live exactly as long", async () => {
+      const payload = { id: testUser.userId, email: testUser.email, username: testUser.username, roles: [], permissions: [] };
+
+      const tokenPair = await service.generateTokenPair(payload);
+
+      const stored = await getByToken(tokenPair.refreshToken);
+      expect(tokenPair.refreshTokenExpiresAt).toBeInstanceOf(Date);
+      expect(tokenPair.refreshTokenExpiresAt.getTime()).toBe(stored.expiresAt.getTime());
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // rotateRefreshToken
   // ---------------------------------------------------------------------------
   describe("rotateRefreshToken", () => {

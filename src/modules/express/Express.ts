@@ -164,7 +164,8 @@ export class ExpressAPI extends BaseModule {
         origin: env.ALLOWED_ORIGINS?.split(",") || "*",
         credentials: true,
         methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization"],
+        // X-Auth-Transport: the client asks for the refresh token as cookie, see refreshTokenCookie.ts
+        allowedHeaders: ["Content-Type", "Authorization", "X-Auth-Transport"],
       }),
     );
     // request ID for tracing

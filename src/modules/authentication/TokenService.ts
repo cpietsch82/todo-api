@@ -38,6 +38,8 @@ export interface JwtPayload extends JWTPayload {
 export interface TokenPair {
   accessToken: string;
   refreshToken: string;
+  /** when the refresh token expires, e.g. for the lifetime of a cookie that carries it */
+  refreshTokenExpiresAt: Date;
 }
 
 /** The login a rotated refresh token belongs to. */
@@ -98,6 +100,11 @@ class TokenService extends BaseModule {
    * Only the newest REFRESH_TOKEN_MAX_PER_USER unused tokens of a user are kept.
    */
   async generateRefreshToken(id: string, family?: RefreshTokenFamily): Promise<string> {
+    return (await this.issueRefreshToken(id, family)).token;
+  }
+
+  /** creates a refresh token as described at generateRefreshToken and tells when it expires */
+  private async issueRefreshToken(id: string, family?: RefreshTokenFamily): Promise<{ token: string; expiresAt: Date }> {
     // Cryptographically random opaque token (not a JWT) – harder to forge,
     // easier to revoke without sharing secrets.
     const token = crypto.randomBytes(64).toString("hex");
@@ -132,14 +139,14 @@ class TokenService extends BaseModule {
       }
     });
 
-    return token;
+    return { token, expiresAt };
   }
 
-  async generateTokenPair(payload: JwtPayload, family?: RefreshTokenFamily) {
-    return {
-      accessToken: await this.generateAccessToken(payload),
-      refreshToken: await this.generateRefreshToken(payload.id, family),
-    };
+  async generateTokenPair(payload: JwtPayload, family?: RefreshTokenFamily): Promise<TokenPair> {
+    const accessToken = await this.generateAccessToken(payload);
+    const { token: refreshToken, expiresAt: refreshTokenExpiresAt } = await this.issueRefreshToken(payload.id, family);
+
+    return { accessToken, refreshToken, refreshTokenExpiresAt };
   }
 
   // ---------------------------------------------------------------------------

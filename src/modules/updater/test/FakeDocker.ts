@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import type { CommandOptions, CommandResult, CommandRunner } from "../CommandRunner";
 
 export interface RecordedCall {
@@ -67,10 +68,14 @@ export class FakeDocker implements CommandRunner {
     switch (command[0]) {
       case "pull":
         return apiTag && this.missingTags.has(apiTag) ? fail(`manifest for todo-api:${apiTag} not found`) : ok(`pulled ${apiTag}`);
-      case "up":
-        this.runningTag = apiTag;
+      case "up": {
+        // like compose: the variable of the environment wins, otherwise the one of the env file
+        const tag = apiTag ?? this.tagOfEnvFile(args);
+        if (!tag) return fail("required variable API_IMAGE_TAG is missing a value: API_IMAGE_TAG is not set");
+        this.runningTag = tag;
         this.startedAt = new Date().toISOString();
-        return ok(`started ${apiTag}`);
+        return ok(`started ${tag}`);
+      }
       case "restart":
         if (this.failRestart) return fail("restart failed");
         this.startedAt = new Date().toISOString();
@@ -96,6 +101,17 @@ export class FakeDocker implements CommandRunner {
       .filter((call) => call.args[0] === "compose")
       .map((call) => call.args.slice(call.args.indexOf("--env-file") + 2).join(" "))
       .filter((command) => !command.startsWith("ps") && !command.startsWith("logs"));
+  }
+
+  /** API_IMAGE_TAG of the file after --env-file, read the way compose reads it (quotes removed) */
+  private tagOfEnvFile(args: readonly string[]): string | undefined {
+    try {
+      const content = fs.readFileSync(args[args.indexOf("--env-file") + 1], "utf8");
+      const match = /^\s*API_IMAGE_TAG\s*=(.*)$/m.exec(content);
+      return match?.[1].trim().replace(/^["']|["']$/g, "") || undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private state() {

@@ -100,8 +100,8 @@ export class DockerCompose {
     return this.compose(["pull", API_SERVICE], tag);
   }
 
-  /** (re)creates only the api container with the given version */
-  up(tag: string): Promise<CommandStep> {
+  /** (re)creates only the api container with the given version, without one with the version of deploy.env */
+  up(tag?: string): Promise<CommandStep> {
     return this.compose(["up", "-d", "--no-deps", API_SERVICE], tag);
   }
 

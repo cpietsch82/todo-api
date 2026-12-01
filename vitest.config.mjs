@@ -15,6 +15,8 @@ export default defineConfig({
       INVITATION_RATE_LIMIT_MAX: "1000",
       // the tests check that error details stay hidden, a local .env that enables them must not change that
       EXPOSE_ERROR_DETAILS: "false",
+      // the CORS tests need an allowed origin; .env.test is not in the repository, so the CI would have none
+      ALLOWED_ORIGINS: "http://localhost:3000",
     },
     environment: "node",
     setupFiles: ["./tests/setup.ts"],

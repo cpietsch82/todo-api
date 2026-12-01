@@ -115,4 +115,7 @@ export const refreshSchema = z.object({
   refreshToken: z.string().max(256),
 });
 
-export type RefreshBody = z.infer<typeof refreshSchema>;
+// a client that sends the refresh token as cookie may leave it out of the body
+export const cookieModeRefreshSchema = refreshSchema.partial();
+
+export type RefreshBody = z.infer<typeof cookieModeRefreshSchema>;

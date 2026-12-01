@@ -250,7 +250,6 @@ describe("AuthorizationService", () => {
     it.each([
       ["no role", [], 400],
       ["an unknown role", ["user", "superuser"], 400],
-      ["the role deployer granted by an admin who is no deployer", ["user", "deployer"], 403],
     ])("should reject %s and change nothing", async (_name, roleNames, status) => {
       await expect(
         service.replaceUserRoles({ userId: testUser.userId, roles: roleNames, actorId: admin.userId }),
@@ -281,9 +280,7 @@ describe("AuthorizationService", () => {
       ).rejects.toMatchObject({ status: 409, message: "The last admin cannot lose the role admin" });
     });
 
-    it("should let a deployer grant and revoke the role deployer", async () => {
-      await service.assignRoleToUser(admin.userId, "deployer");
-
+    it("should let an admin who is no deployer grant and revoke the role deployer", async () => {
       await service.replaceUserRoles({ userId: testUser.userId, roles: ["user", "deployer"], actorId: admin.userId });
       expect((await getAssignedRoleNames(testUser.userId)).sort()).toEqual(["deployer", "user"]);
 

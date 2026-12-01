@@ -174,6 +174,20 @@ describe("ExpressAPI", () => {
   // ---------------------------------------------------------------------------
   // GET /api/health
   // ---------------------------------------------------------------------------
+  describe("CORS", () => {
+    it("should allow an allowed origin to send the header that asks for the refresh token cookie", async () => {
+      const response = await request(server)
+        .options("/api/auth/refresh")
+        .set("Origin", "http://localhost:3000")
+        .set("Access-Control-Request-Method", "POST")
+        .set("Access-Control-Request-Headers", "x-auth-transport,content-type");
+
+      expect(response.status).toBeLessThan(300);
+      expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
+      expect(response.headers["access-control-allow-headers"]?.toLowerCase()).toContain("x-auth-transport");
+    });
+  });
+
   describe("GET /api/health", () => {
     it("should return the status without authentication", async () => {
       const response = await request(server).get("/api/health");
