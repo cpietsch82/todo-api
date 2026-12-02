@@ -44,7 +44,7 @@ describe("AuthAPI failed logins per account", () => {
     const blockedCorrect = await login(server, "alice@example.com", PASSWORD);
 
     expect(blocked.status).toBe(429);
-    expect(blocked.text).toBe("Too many login attempts, please try again later.");
+    expect(blocked.body.message).toBe("Too many login attempts, please try again later.");
     expect(blockedCorrect.status).toBe(429);
   });
 
@@ -62,6 +62,6 @@ describe("AuthAPI failed logins per account", () => {
     const blocked = await login(server, "nobody@example.com", "wrongPassword1");
 
     expect(blocked.status).toBe(429);
-    expect(blocked.text).toBe("Too many login attempts, please try again later.");
+    expect(blocked.body.message).toBe("Too many login attempts, please try again later.");
   });
 });

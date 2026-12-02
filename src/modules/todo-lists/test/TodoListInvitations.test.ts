@@ -99,14 +99,14 @@ describe("Invitations to a todo list (owner side)", () => {
       const response = await invite(owner, { username: "niemand" });
 
       expect(response.status).toBe(404);
-      expect(response.text).toBe("User not found");
+      expect(response.body.message).toBe("User not found");
     });
 
     it("should answer 400 when inviting oneself", async () => {
       const response = await invite(owner, { username: owner.username });
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("You cannot invite yourself");
+      expect(response.body.message).toBe("You cannot invite yourself");
     });
 
     it("should answer 409 for a member, the owner (as admin) and an open invitation", async () => {
@@ -118,11 +118,11 @@ describe("Invitations to a todo list (owner side)", () => {
       const again = await invite(owner, { username: "max" });
 
       expect(member.status).toBe(409);
-      expect(member.text).toBe("User is already a member of the list");
+      expect(member.body.message).toBe("User is already a member of the list");
       expect(theOwner.status).toBe(409);
-      expect(theOwner.text).toBe("User is already a member of the list");
+      expect(theOwner.body.message).toBe("User is already a member of the list");
       expect(again.status).toBe(409);
-      expect(again.text).toBe("User is already invited");
+      expect(again.body.message).toBe("User is already invited");
     });
 
     it("should replace an expired invitation of the same person", async () => {
@@ -150,7 +150,7 @@ describe("Invitations to a todo list (owner side)", () => {
       const response = await invite(owner, { username: "max" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("List has reached the member limit");
+      expect(response.body.message).toBe("List has reached the member limit");
     });
 
     it("should answer 409 at the invitation limit", async () => {
@@ -161,7 +161,7 @@ describe("Invitations to a todo list (owner side)", () => {
       const response = await invite(owner, { username: "max" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("List has reached the invitation limit");
+      expect(response.body.message).toBe("List has reached the invitation limit");
     });
 
     it.each([
@@ -185,7 +185,7 @@ describe("Invitations to a todo list (owner side)", () => {
       const response = await invite(stranger, { username: "max" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The list changed meanwhile, please try again");
+      expect(response.body.message).toBe("The list changed meanwhile, please try again");
       expect(await invitationsOf(list.listId)).toHaveLength(0);
     });
   });
@@ -245,7 +245,7 @@ describe("Invitations to a todo list (owner side)", () => {
       expect(revoked.body.invitationId).toBe(own.invitationId);
       expect(await invitationsOf(list.listId)).toHaveLength(0);
       expect(wrongList.status).toBe(404);
-      expect(wrongList.text).toBe("Invitation not found");
+      expect(wrongList.body.message).toBe("Invitation not found");
       expect(await invitationsOf(other.listId)).toHaveLength(1);
     });
 
@@ -258,7 +258,7 @@ describe("Invitations to a todo list (owner side)", () => {
         .set(await createAuthHeader(stranger));
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The list changed meanwhile, please try again");
+      expect(response.body.message).toBe("The list changed meanwhile, please try again");
       expect(await invitationsOf(list.listId)).toHaveLength(1);
     });
 

@@ -252,7 +252,7 @@ describe("mentions in comment responses", () => {
       });
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Invalid mention");
+      expect(response.body.message).toBe("Invalid mention");
       expect(await countComments(todo.todoId)).toBe(0);
     });
 
@@ -266,7 +266,7 @@ describe("mentions in comment responses", () => {
       });
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Invalid mention");
+      expect(response.body.message).toBe("Invalid mention");
       expect(await countComments(todo.todoId)).toBe(1);
     });
 
@@ -279,7 +279,7 @@ describe("mentions in comment responses", () => {
       });
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Invalid mention");
+      expect(response.body.message).toBe("Invalid mention");
       expect(await countComments(ownTodo.todoId)).toBe(0);
     });
 
@@ -359,7 +359,7 @@ describe("mentions in comment responses", () => {
       );
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Invalid mention");
+      expect(response.body.message).toBe("Invalid mention");
       expect(
         (await mentionRows(created.body.commentId)).map((row) => row.userId),
       ).toEqual([editor.userId]);
@@ -417,7 +417,7 @@ describe("mentions in comment responses", () => {
       );
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Invalid mention");
+      expect(response.body.message).toBe("Invalid mention");
       const [stored] = await db
         .select()
         .from(todoComments)

@@ -104,7 +104,7 @@ describe("AdminAPI", () => {
 
       expect(response.status).toBe(403);
       // the client does not learn which permission is missing
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
     });
   });
 
@@ -163,7 +163,7 @@ describe("AdminAPI", () => {
       const response = await request(server).post("/api/admin/deployments/deploy").set(authHeader).send({ tag: "0.0.2" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Another docker operation is still queued or running");
+      expect(response.body.message).toBe("Another docker operation is still queued or running");
     });
 
     it("should take a revoked role deployer into account with the next request", async () => {
@@ -211,7 +211,7 @@ describe("AdminAPI", () => {
       const response = await request(server).post(`/api/admin/deployments/${action}`).set(authHeader).send(body);
 
       expect(response.status).toBe(403);
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
     });
 
     it("should let a user with the status permission only read", async () => {
@@ -462,7 +462,7 @@ describe("AdminAPI", () => {
           .set(await loginAs(testUser, ["user", "deployer"]));
 
         expect(response.status).toBe(504);
-        expect(response.text).toBe("The updater did not answer in time");
+        expect(response.body.message).toBe("The updater did not answer in time");
       });
 
       it("should answer 502 with the reason when docker could not read the logs", async () => {
@@ -474,7 +474,7 @@ describe("AdminAPI", () => {
           .set(await loginAs(testUser, ["user", "deployer"]));
 
         expect(response.status).toBe(502);
-        expect(response.text).toContain("no such service: postgres");
+        expect(response.body.message).toContain("no such service: postgres");
       });
 
       it("should answer 503 when the updater does not report the containers", async () => {
@@ -532,7 +532,7 @@ describe("AdminAPI", () => {
         const response = await request(server).get("/api/admin/containers/postgres/logs").set(await createAuthHeader(testUser));
 
         expect(response.status).toBe(403);
-        expect(response.text).toBe("Insufficient Permissions!");
+        expect(response.body.message).toBe("Insufficient Permissions!");
       });
     });
   });

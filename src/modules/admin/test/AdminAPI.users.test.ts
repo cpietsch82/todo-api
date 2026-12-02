@@ -165,7 +165,7 @@ describe("AdminAPI users and roles", () => {
         .send({ roles: ["user", "superuser"] });
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Unknown role: superuser");
+      expect(response.body.message).toBe("Unknown role: superuser");
       expect(await rolesOf(other)).toEqual(["user"]);
     });
 
@@ -246,7 +246,7 @@ describe("AdminAPI users and roles", () => {
           .send({ roles: ["user"] });
 
         expect(response.status).toBe(409);
-        expect(response.text).toBe("You cannot remove your own role admin");
+        expect(response.body.message).toBe("You cannot remove your own role admin");
         expect(await rolesOf(admin)).toEqual(["admin", "user"]);
       });
 

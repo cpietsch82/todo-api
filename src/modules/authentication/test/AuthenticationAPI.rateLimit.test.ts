@@ -38,7 +38,7 @@ describe("AuthAPI rate limits", () => {
     expect(first.status).toBe(201);
     expect(second.status).toBe(409);
     expect(third.status).toBe(429);
-    expect(third.text).toBe("Too many registrations from this IP, please try again later.");
+    expect(third.body.message).toBe("Too many registrations from this IP, please try again later.");
   });
 
   it("should only count failed login attempts and then block further attempts", async () => {
@@ -61,7 +61,7 @@ describe("AuthAPI rate limits", () => {
     const blockedCorrect = await request(server).post("/api/auth/login").send({ email: PAYLOAD.email, password: PAYLOAD.password });
 
     expect(blocked.status).toBe(429);
-    expect(blocked.text).toBe("Too many login attempts, please try again later.");
+    expect(blocked.body.message).toBe("Too many login attempts, please try again later.");
     expect(blockedCorrect.status).toBe(429);
   });
 
@@ -74,7 +74,7 @@ describe("AuthAPI rate limits", () => {
     expect(first.status).toBe(401);
     expect(second.status).toBe(401);
     expect(third.status).toBe(429);
-    expect(third.text).toBe("Too many token requests from this IP, please try again later.");
+    expect(third.body.message).toBe("Too many token requests from this IP, please try again later.");
   });
 
   it("should count logouts separately from refreshes and limit them as well", async () => {
@@ -86,6 +86,6 @@ describe("AuthAPI rate limits", () => {
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
     expect(third.status).toBe(429);
-    expect(third.text).toBe("Too many token requests from this IP, please try again later.");
+    expect(third.body.message).toBe("Too many token requests from this IP, please try again later.");
   });
 });

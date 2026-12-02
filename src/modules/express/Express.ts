@@ -2,7 +2,7 @@ import express from "express";
 import type { NextFunction, Request, Response, Express, Router, RequestHandler } from "express";
 import { BaseModule } from "@modules/core/BaseModule";
 import env from "../../../env";
-import http from "http";
+import http, { STATUS_CODES } from "http";
 import helmet from "helmet";
 import cors from "cors";
 import { createApiRateLimiter } from "@/middleware/rateLimit";
@@ -19,6 +19,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { VersionService } from "./VersionService";
 import { INSUFFICIENT_PERMISSIONS_MESSAGE } from "@/utils/HttpError";
+import { errorResponseBody } from "@/utils/errorResponse";
 
 // Extend Express's Response type to include custom response methods
 declare global {
@@ -306,7 +307,7 @@ export class ExpressAPI extends BaseModule {
     res.respondServiceUnavailable = (message, status = 503, returnMessage = true) =>
       res.respondError(message, status, returnMessage);
     res.respondOkNoContent = () => res.status(204).end();
-    res.respondNotFound = (message = "Not found.") => res.status(404).send(message);
+    res.respondNotFound = (message = "Not found.") => res.respondError(message, 404, true);
     // res.betterRespondNotFound = (message = "Not found.") => res.status(410).send(message)
     return next();
   }
@@ -316,9 +317,10 @@ export class ExpressAPI extends BaseModule {
       throw new Error(
         "don't mix up your parameters please (this is otherwise reported as an express deprecation warning, which is hard to locate the origin)!",
       );
-    res.status(status);
-    if (returnMessage) res.send(message);
-    return res.end();
+    // every error is answered as JSON (ErrorResponseBody); without returnMessage the message stays internal and only
+    // the general text of the status is sent
+    const publicMessage = returnMessage ? message : (STATUS_CODES[status] ?? "Error");
+    return res.status(status).json(errorResponseBody(publicMessage));
   }
 
   // helper method for typesafe apply calls

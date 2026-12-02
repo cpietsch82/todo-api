@@ -139,7 +139,7 @@ describe("Invitations to a todo list (invitee side)", () => {
       const response = await post(invitee, `${NON_EXISTENT_UUID}/accept`);
 
       expect(response.status).toBe(404);
-      expect(response.text).toBe("Invitation not found");
+      expect(response.body.message).toBe("Invitation not found");
     });
 
     it("should delete an expired invitation and answer 404", async () => {
@@ -161,7 +161,7 @@ describe("Invitations to a todo list (invitee side)", () => {
       const response = await post(invitee, `${invitation.invitationId}/accept`);
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("List has reached the member limit");
+      expect(response.body.message).toBe("List has reached the member limit");
       expect(await invitationRow(invitation.invitationId)).toBeDefined();
     });
 

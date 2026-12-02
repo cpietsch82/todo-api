@@ -88,6 +88,17 @@ describe("TodoAPI", () => {
       expect(response.body.status).toBe("error");
       expect(response.body.message).toBe("Body validation error");
     });
+
+    it("should answer an invalid id in the same format as an invalid body", async () => {
+      const response = await request(server).get("/api/todos/not-a-uuid").set(await createAuthHeader(testUser));
+
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        status: "error",
+        message: "Params validation error",
+        errors: [{ path: "todoId" }],
+      });
+    });
   });
 
   describe("GET /api/todos/:id", () => {

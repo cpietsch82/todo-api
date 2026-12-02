@@ -44,7 +44,7 @@ describe("Rate limit of invitations", () => {
     const blocked = await invite(owner, list.listId, "niemand3");
 
     expect(blocked.status).toBe(429);
-    expect(blocked.text).toBe("Too many invitations, please try again later.");
+    expect(blocked.body.message).toBe("Too many invitations, please try again later.");
   });
 
   it("should count per user, not per IP", async () => {

@@ -59,7 +59,7 @@ describe("Normalization of e-mail and username", () => {
         .send({ ...PAYLOAD, email: " max.mustermann@example.com ", username: "someoneElse" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Email or username already in use");
+      expect(response.body.message).toBe("Email or username already in use");
     });
 
     it("should reject the same username in another spelling", async () => {
@@ -69,7 +69,7 @@ describe("Normalization of e-mail and username", () => {
         .send({ ...PAYLOAD, email: "other@example.com", username: "maxmustermann" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Email or username already in use");
+      expect(response.body.message).toBe("Email or username already in use");
     });
   });
 
@@ -92,7 +92,7 @@ describe("Normalization of e-mail and username", () => {
         .send({ email: "nobody@example.com", password: PAYLOAD.password });
 
       expect(response.status).toBe(401);
-      expect(response.text).toBe("Invalid credentials");
+      expect(response.body.message).toBe("Invalid credentials");
       expect(compare).toHaveBeenCalledTimes(1);
     });
   });

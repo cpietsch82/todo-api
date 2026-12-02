@@ -72,7 +72,7 @@ describe("TodoListAPI", () => {
         .send({ listRecord: { name: "Eine zu viel" } });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("List limit reached");
+      expect(response.body.message).toBe("List limit reached");
     });
 
     it("should need the permission todo-lists:create", async () => {
@@ -240,7 +240,7 @@ describe("TodoListAPI", () => {
 
       for (const response of [patched, deleted]) {
         expect(response.status).toBe(409);
-        expect(response.text).toBe("The list changed meanwhile, please try again");
+        expect(response.body.message).toBe("The list changed meanwhile, please try again");
       }
       expect(await listById(list.listId)).toMatchObject({ name: list.name, ownerId: member.userId });
     });

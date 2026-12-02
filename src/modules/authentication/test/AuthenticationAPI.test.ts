@@ -117,7 +117,7 @@ describe("AuthAPI", () => {
       const response = await request(server).post("/api/auth/register").send(VALID_REGISTER_PAYLOAD);
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Email or username already in use");
+      expect(response.body.message).toBe("Email or username already in use");
       expect(response.text).not.toContain(VALID_REGISTER_PAYLOAD.email);
     });
 
@@ -129,7 +129,7 @@ describe("AuthAPI", () => {
         .send({ ...VALID_REGISTER_PAYLOAD, email: "other@example.com" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Email or username already in use");
+      expect(response.body.message).toBe("Email or username already in use");
     });
 
     it("should return 409 or 500 when registering with a duplicate email", async () => {
@@ -219,7 +219,7 @@ describe("AuthAPI", () => {
         .send({ email: "ghost@example.com", password: "somePassword123" });
 
       expect(response.status).toBe(401);
-      expect(response.text).toBe("Invalid credentials");
+      expect(response.body.message).toBe("Invalid credentials");
     });
 
     it("should return an error for a wrong password", async () => {
@@ -234,7 +234,7 @@ describe("AuthAPI", () => {
         .send({ email: VALID_REGISTER_PAYLOAD.email, password: "wrongPassword123" });
 
       expect(response.status).toBe(401);
-      expect(response.text).toBe("Invalid credentials");
+      expect(response.body.message).toBe("Invalid credentials");
     });
   });
 
@@ -285,7 +285,7 @@ describe("AuthAPI", () => {
         .send({ refreshToken });
 
       expect(replayResponse.status).toBe(401);
-      expect(replayResponse.text).toBe("Invalid refresh token");
+      expect(replayResponse.body.message).toBe("Invalid refresh token");
     });
 
     it("should revoke the whole login when a rotated refreshToken is used again later", async () => {
@@ -308,9 +308,9 @@ describe("AuthAPI", () => {
 
       // the client only learns that the token is invalid, not that a theft was suspected
       expect(reused.status).toBe(401);
-      expect(reused.text).toBe("Invalid refresh token");
+      expect(reused.body.message).toBe("Invalid refresh token");
       expect(newOneAfterwards.status).toBe(401);
-      expect(newOneAfterwards.text).toBe("Invalid refresh token");
+      expect(newOneAfterwards.body.message).toBe("Invalid refresh token");
     });
 
     it("should return 400 when refreshToken is missing from the body", async () => {
@@ -329,7 +329,7 @@ describe("AuthAPI", () => {
         .send({ refreshToken: "this-is-not-a-valid-refresh-token" });
 
       expect(response.status).toBe(401);
-      expect(response.text).toBe("Invalid refresh token");
+      expect(response.body.message).toBe("Invalid refresh token");
     });
   });
 

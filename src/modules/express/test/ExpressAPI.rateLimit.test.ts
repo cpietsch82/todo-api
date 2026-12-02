@@ -26,7 +26,7 @@ describe("ExpressAPI rate limit", () => {
     const limited = await request(server).get("/api/version");
 
     expect(limited.status).toBe(429);
-    expect(limited.text).toBe("Too many requests from this IP, please try again later.");
+    expect(limited.body.message).toBe("Too many requests from this IP, please try again later.");
     expect(limited.headers["ratelimit-remaining"]).toBe("0");
   });
 

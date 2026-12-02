@@ -31,7 +31,7 @@ describe("AdminAPI rate limit of the docker operations", () => {
     expect(first.status).toBe(202);
     expect(second.status).toBe(409);
     expect(third.status).toBe(429);
-    expect(third.text).toBe("Too many docker operations from this IP, please try again later.");
+    expect(third.body.message).toBe("Too many docker operations from this IP, please try again later.");
   });
 
   it("should not limit the reading routes", async () => {
