@@ -182,7 +182,7 @@ describe("TodoAPI", () => {
           }
         });
 
-      expect(successfulPatchResponse.status).toBe(201);
+      expect(successfulPatchResponse.status).toBe(200);
       expect(successfulPatchResponse.body.status).toBe("finished");
 
       const invalidPatchResponse = await request(server)

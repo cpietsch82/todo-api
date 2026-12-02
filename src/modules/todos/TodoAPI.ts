@@ -180,7 +180,7 @@ export class TodoAPI extends APIModule {
     const updatedTodo = await this.todoService.updateTodo(todoId, updates, req.user!, todo.listId);
     // deleted after the access check
     if (!updatedTodo) return res.respondNotFound();
-    res.status(201).json(updatedTodo);
+    res.json(updatedTodo);
   }
 
   /**

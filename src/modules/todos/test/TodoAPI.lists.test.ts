@@ -209,7 +209,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { listId: second.listId });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect((await todoById(todo.todoId)).listId).toBe(second.listId);
     });
 
@@ -239,7 +239,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { listId: list.listId });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect((await todoById(todo.todoId)).listId).toBe(list.listId);
     });
 
@@ -266,7 +266,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { listId: null });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect(await todoById(todo.todoId)).toMatchObject({ listId: null, userId: editor.userId });
     });
 
@@ -310,7 +310,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { listId: target.listId });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect((await todoById(todo.todoId)).listId).toBe(target.listId);
     });
 
@@ -333,14 +333,14 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { status: "finished" });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect((await todoById(todo.todoId)).status).toBe("finished");
     });
 
     it("should let an editor change any todo of the list", async () => {
       const todo = await generateTodo(owner.userId, { listId: list.listId });
 
-      expect((await patch(editor, todo.todoId, { status: "finished" })).status).toBe(201);
+      expect((await patch(editor, todo.todoId, { status: "finished" })).status).toBe(200);
     });
 
     it("should not let a viewer change a todo", async () => {
