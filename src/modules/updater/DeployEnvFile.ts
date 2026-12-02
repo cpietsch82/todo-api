@@ -11,7 +11,7 @@ const API_TAG_LINE = new RegExp(`^\\s*${API_TAG_KEY}\\s*=(.*)$`);
  * ever changed here, every other line is kept as it is.
  */
 export class DeployEnvFile {
-  constructor(public readonly path: string) {}
+  constructor(readonly path: string) {}
 
   async readApiTag(): Promise<string | undefined> {
     const content = await this.readContent();

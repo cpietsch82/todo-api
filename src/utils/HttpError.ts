@@ -11,7 +11,7 @@ export const INSUFFICIENT_PERMISSIONS_MESSAGE = "Insufficient Permissions!";
  * the messages of all other errors stay in the logs.
  */
 export class HttpError extends Error {
-  public readonly status: number;
+  readonly status: number;
 
   constructor(status: number, message: string, cause?: unknown) {
     super(message, cause === undefined ? undefined : { cause });

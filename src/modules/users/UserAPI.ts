@@ -8,7 +8,7 @@ import { validateBody, validateParams } from "@/middleware/validate";
 import { requirePermissions, requireUserOwnership } from "@/middleware/permissions";
 
 export class UserAPI extends APIModule {
-  protected userService: UserService;
+  private readonly userService: UserService;
 
   constructor() {
     super("user.api", "API Module for User management", "/users");

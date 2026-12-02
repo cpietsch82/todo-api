@@ -18,7 +18,7 @@ export interface AccessingUser {
 }
 
 export class TodoService extends BaseModule {
-  protected todoListService: TodoListService;
+  private readonly todoListService: TodoListService;
 
   constructor() {
     super("todo.service", "Business logic for Todo management");

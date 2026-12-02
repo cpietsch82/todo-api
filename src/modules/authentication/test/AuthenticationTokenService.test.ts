@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import env from "../../../../env";
-import TokenService, { REFRESH_TOKEN_REUSE_GRACE_MS } from "@modules/authentication/TokenService";
+import AuthenticationTokenService, { REFRESH_TOKEN_REUSE_GRACE_MS } from "@modules/authentication/AuthenticationTokenService";
 import { startRefreshTokenCleanup } from "@modules/authentication/refreshTokenCleanup";
 import { logger } from "@/utils/logger";
 import { refreshTokens } from "@modules/authentication/schema/authentication.schema";
@@ -16,8 +16,8 @@ import type { User } from "@/db/schema";
 
 const hash = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
-describe("TokenService refresh tokens", () => {
-  const service = resolveModule(TokenService);
+describe("AuthenticationTokenService refresh tokens", () => {
+  const service = resolveModule(AuthenticationTokenService);
   let testUser: User;
 
   const getStoredTokens = (userId: string) => db.select().from(refreshTokens).where(eq(refreshTokens.userId, userId));
@@ -486,7 +486,7 @@ describe("TokenService refresh tokens", () => {
 
       it("should clean up right away and then in the given interval until it is stopped", async () => {
         vi.useFakeTimers();
-        const cleanup = vi.spyOn(TokenService.prototype, "deleteExpiredRefreshTokens").mockResolvedValue(0);
+        const cleanup = vi.spyOn(AuthenticationTokenService.prototype, "deleteExpiredRefreshTokens").mockResolvedValue(0);
 
         const stop = startRefreshTokenCleanup(1000);
         await vi.advanceTimersByTimeAsync(0);
@@ -503,7 +503,7 @@ describe("TokenService refresh tokens", () => {
       it("should survive a failing cleanup and try again", async () => {
         vi.useFakeTimers();
         const cleanup = vi
-          .spyOn(TokenService.prototype, "deleteExpiredRefreshTokens")
+          .spyOn(AuthenticationTokenService.prototype, "deleteExpiredRefreshTokens")
           .mockRejectedValueOnce(new Error("database down"))
           .mockResolvedValue(2);
         const error = vi.spyOn(logger, "error");

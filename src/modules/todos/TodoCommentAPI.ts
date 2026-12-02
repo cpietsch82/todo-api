@@ -30,10 +30,10 @@ import {
 } from "@/middleware/permissions";
 
 export class TodoCommentAPI extends APIModule {
-  private todoCommentService: TodoCommentService;
+  private readonly todoCommentService: TodoCommentService;
 
   constructor() {
-    super("todoComment.api", "API Module for Todo Comment management", "/todo-comments");
+    super("todo-comment.api", "API Module for Todo Comment management", "/todo-comments");
 
     this.todoCommentService = this.dependsOn(TodoCommentService);
   }

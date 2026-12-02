@@ -34,10 +34,10 @@ function assertOpen(res: Response) {
 }
 
 export class TodoAPI extends APIModule {
-  private todoService: TodoService;
-  private todoCommentService: TodoCommentService;
-  private todoListService: TodoListService;
-  private commentEvents: CommentEventsService;
+  private readonly todoService: TodoService;
+  private readonly todoCommentService: TodoCommentService;
+  private readonly todoListService: TodoListService;
+  private readonly commentEventsService: CommentEventsService;
 
   constructor() {
     super("todo.api", "API Module for Todo CRUD operations", "/todos");
@@ -45,7 +45,7 @@ export class TodoAPI extends APIModule {
     this.todoService = this.dependsOn(TodoService);
     this.todoCommentService = this.dependsOn(TodoCommentService);
     this.todoListService = this.dependsOn(TodoListService);
-    this.commentEvents = this.dependsOn(CommentEventsService);
+    this.commentEventsService = this.dependsOn(CommentEventsService);
   }
 
   protected initializeRoutes(): void {
@@ -143,7 +143,7 @@ export class TodoAPI extends APIModule {
         res.end();
       },
     };
-    const unsubscribe = this.commentEvents.subscribe(req.params.todoId as string, stream);
+    const unsubscribe = this.commentEventsService.subscribe(req.params.todoId as string, stream);
     // the response closes with the connection, the request already closes once its body is read
     res.on("close", unsubscribe);
   }

@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { refreshTokens } from "../schema/authentication.schema";
-import { REFRESH_TOKEN_REUSE_GRACE_MS } from "../TokenService";
+import { REFRESH_TOKEN_REUSE_GRACE_MS } from "../AuthenticationTokenService";
 
 const VALID_REGISTER_PAYLOAD = {
   email: "john.doe@example.com",

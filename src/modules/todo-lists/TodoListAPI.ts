@@ -36,16 +36,16 @@ import {
  * access token are only the coarse gate.
  */
 export class TodoListAPI extends APIModule {
-  private todoListService: TodoListService;
-  private memberService: TodoListMemberService;
-  private invitationService: TodoListInvitationService;
+  private readonly todoListService: TodoListService;
+  private readonly todoListMemberService: TodoListMemberService;
+  private readonly todoListInvitationService: TodoListInvitationService;
 
   constructor() {
     super("todo-list.api", "API Module for todo lists", "/todo-lists");
 
     this.todoListService = this.dependsOn(TodoListService);
-    this.memberService = this.dependsOn(TodoListMemberService);
-    this.invitationService = this.dependsOn(TodoListInvitationService);
+    this.todoListMemberService = this.dependsOn(TodoListMemberService);
+    this.todoListInvitationService = this.dependsOn(TodoListInvitationService);
   }
 
   protected initializeRoutes(): void {
@@ -178,28 +178,28 @@ export class TodoListAPI extends APIModule {
   }
 
   private async getMembers(req: Request, res: Response) {
-    res.json(await this.memberService.getMembers(req.todoList!));
+    res.json(await this.todoListMemberService.getMembers(req.todoList!));
   }
 
   private async changeMemberRole(req: TypedRequest<ListMemberParams, ChangeMemberRoleBody>, res: Response) {
     const list = req.todoList!;
-    res.json(await this.memberService.changeRole(list.listId, req.params.userId, req.body.role, list.ownerId));
+    res.json(await this.todoListMemberService.changeRole(list.listId, req.params.userId, req.body.role, list.ownerId));
   }
 
   private async getInvitations(req: Request, res: Response) {
-    res.json(await this.invitationService.getOpenInvitationsOfList(req.todoList!.listId));
+    res.json(await this.todoListInvitationService.getOpenInvitationsOfList(req.todoList!.listId));
   }
 
   private async createInvitation(req: TypedRequestBody<CreateInvitationBody>, res: Response) {
     const { listId, ownerId } = req.todoList!;
     const { username, role } = req.body;
-    const invitation = await this.invitationService.createInvitation(listId, username, role, req.user!.id, ownerId);
+    const invitation = await this.todoListInvitationService.createInvitation(listId, username, role, req.user!.id, ownerId);
     res.status(201).json(invitation);
   }
 
   private async revokeInvitation(req: TypedRequest<ListInvitationParams>, res: Response) {
     const { listId, ownerId } = req.todoList!;
-    const invitation = await this.invitationService.revokeInvitation(listId, req.params.invitationId, ownerId);
+    const invitation = await this.todoListInvitationService.revokeInvitation(listId, req.params.invitationId, ownerId);
     if (!invitation) throw HttpError.notFound("Invitation not found");
     res.json(invitation);
   }
@@ -208,7 +208,7 @@ export class TodoListAPI extends APIModule {
   private async transferList(req: TypedRequestBody<TransferListBody>, res: Response) {
     const user = req.user!;
     const { listId, ownerId } = req.todoList!;
-    const list = await this.memberService.transferList(listId, req.body.userId, user.id, ownerId);
+    const list = await this.todoListMemberService.transferList(listId, req.body.userId, user.id, ownerId);
 
     const myRole = await this.todoListService.getListRole(list, user);
     const summary = myRole ? await this.todoListService.getListSummary(list, myRole) : undefined;
@@ -223,14 +223,14 @@ export class TodoListAPI extends APIModule {
     const { userId } = req.params;
 
     if (userId === req.user!.id) {
-      res.json(await this.memberService.removeMember(list.listId, userId));
+      res.json(await this.todoListMemberService.removeMember(list.listId, userId));
       return;
     }
 
     if (req.listRole !== "owner" || !hasPermission(req.user!.permissions, "todo-lists:share")) {
       throw HttpError.forbidden("Removing others needs the owner role");
     }
-    res.json(await this.memberService.removeMember(list.listId, userId, list.ownerId));
+    res.json(await this.todoListMemberService.removeMember(list.listId, userId, list.ownerId));
   }
 }
 

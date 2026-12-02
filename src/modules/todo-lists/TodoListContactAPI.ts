@@ -8,12 +8,12 @@ import { TodoListMemberService } from "./TodoListMemberService";
  * the registration is open (design 3.2).
  */
 export class TodoListContactAPI extends APIModule {
-  private memberService: TodoListMemberService;
+  private readonly todoListMemberService: TodoListMemberService;
 
   constructor() {
     super("todo-list-contact.api", "API Module for the contacts of todo lists", "/todo-list-contacts");
 
-    this.memberService = this.dependsOn(TodoListMemberService);
+    this.todoListMemberService = this.dependsOn(TodoListMemberService);
   }
 
   protected initializeRoutes(): void {
@@ -21,7 +21,7 @@ export class TodoListContactAPI extends APIModule {
   }
 
   private async getContacts(req: Request, res: Response) {
-    res.json(await this.memberService.getContacts(req.user!.id));
+    res.json(await this.todoListMemberService.getContacts(req.user!.id));
   }
 }
 

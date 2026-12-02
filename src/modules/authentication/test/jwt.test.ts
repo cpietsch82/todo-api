@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import crypto from "node:crypto";
 import { SignJWT, UnsecuredJWT, decodeJwt, decodeProtectedHeader } from "jose";
 import env from "../../../../env";
-import TokenService, { JWT_AUDIENCE, JWT_ISSUER, type JwtPayload } from "@modules/authentication/TokenService";
+import AuthenticationTokenService, { JWT_AUDIENCE, JWT_ISSUER, type JwtPayload } from "@modules/authentication/AuthenticationTokenService";
 
 const USER_ID = "550e8400-e29b-41d4-a716-446655440000";
 const CLAIMS = {
@@ -27,7 +27,7 @@ interface SignOptions {
   expiresAt?: string | number | null;
 }
 
-/** builds a token like the TokenService does, each part can be changed or left out */
+/** builds a token like the AuthenticationTokenService does, each part can be changed or left out */
 function signToken({
   claims = CLAIMS,
   alg = "HS256",
@@ -49,7 +49,7 @@ function signToken({
 }
 
 describe("access token", () => {
-  const service = resolveModule(TokenService);
+  const service = resolveModule(AuthenticationTokenService);
 
   describe("generateAccessToken", () => {
     it("should sign with HS256 and set issuer, audience, subject and expiry", async () => {

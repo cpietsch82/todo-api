@@ -104,13 +104,13 @@ interface PageParams {
 }
 
 export class TodoCommentService extends BaseModule {
-  protected todoListService: TodoListService;
-  protected commentEvents: CommentEventsService;
+  private readonly todoListService: TodoListService;
+  private readonly commentEventsService: CommentEventsService;
 
   constructor() {
-    super("todoComment.service", "Business logic for Todo Comment management");
+    super("todo-comment.service", "Business logic for Todo Comment management");
     this.todoListService = this.dependsOn(TodoListService);
-    this.commentEvents = this.dependsOn(CommentEventsService);
+    this.commentEventsService = this.dependsOn(CommentEventsService);
   }
 
   async getAllTodoComments(): Promise<TodoComment[]> {
@@ -519,8 +519,8 @@ export class TodoCommentService extends BaseModule {
    */
   private async announce(todoId: string, build: () => Promise<CommentEvent>): Promise<void> {
     try {
-      if (!this.commentEvents.hasStreams(todoId)) return;
-      await this.commentEvents.publish(todoId, await build());
+      if (!this.commentEventsService.hasStreams(todoId)) return;
+      await this.commentEventsService.publish(todoId, await build());
     } catch (error) {
       console.error("comment events: announcing a change failed", error);
     }

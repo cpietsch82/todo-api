@@ -39,7 +39,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export class ContainerService extends BaseModule {
   /** how long the api waits for the updater to answer a log request (shorter in the tests) */
-  public logWaitMs = 15_000;
+  logWaitMs = 15_000;
 
   constructor() {
     super("container.service", "Status and logs of the docker containers");

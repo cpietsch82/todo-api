@@ -12,7 +12,7 @@ import { httpLogger } from "@/middleware/httpLogger";
 import { createAuthMiddleware } from "@/middleware/authenticateToken";
 import { additionalRequestDetailsForTesting } from "@/middleware/additionalRequestDetailsForTesting";
 import { globalErrorHandler } from "@/middleware/globalErrorHandler";
-import TokenService from "../authentication/TokenService";
+import AuthenticationTokenService from "../authentication/AuthenticationTokenService";
 import { requireAuthentication } from "@/middleware/permissions";
 // import https from "https";
 import { sql } from "drizzle-orm";
@@ -136,13 +136,13 @@ export type TypedRequest<TParams = any, TBody = any, TQuery = any> = Omit<Reques
 // };
 
 export class ExpressAPI extends BaseModule {
-  private app: Express;
+  private readonly app: Express;
 
-  protected router: Router;
-  protected preAuthRouter: Router;
-  protected server: http.Server | null = null;
-  protected tokenService: TokenService;
-  protected versionService: VersionService;
+  private readonly router: Router;
+  private readonly preAuthRouter: Router;
+  private server: http.Server | null = null;
+  private readonly authenticationTokenService: AuthenticationTokenService;
+  private readonly versionService: VersionService;
 
   static makeRequestLabel(req: Request) {
     return `${req.method ?? "request"} on ${req.originalUrl}`;
@@ -157,7 +157,7 @@ export class ExpressAPI extends BaseModule {
     this.router = express.Router();
     this.preAuthRouter = express.Router();
 
-    this.tokenService = this.dependsOn(TokenService);
+    this.authenticationTokenService = this.dependsOn(AuthenticationTokenService);
     this.versionService = this.dependsOn(VersionService);
 
     this.setupMiddleware();
@@ -203,7 +203,7 @@ export class ExpressAPI extends BaseModule {
     // body parsing, only json is accepted
     this.app.use(express.json({ limit: BODY_LIMIT }));
 
-    const authenticate = createAuthMiddleware(this.tokenService);
+    const authenticate = createAuthMiddleware(this.authenticationTokenService);
     this.router.use(authenticate);
     this.router.use(this.preAuthRouter);
     this.router.use(requireAuthentication());
@@ -334,11 +334,11 @@ export class ExpressAPI extends BaseModule {
     (parentRouter.use as (...args: unknown[]) => Router).apply(parentRouter, args);
   }
 
-  public preAuthRoute(...paths: string[]): SubRouter {
+  preAuthRoute(...paths: string[]): SubRouter {
     return this.route(this.preAuthRouter, ...paths);
   }
 
-  public route(parentRouter: Router | string, ...paths: string[]): SubRouter {
+  route(parentRouter: Router | string, ...paths: string[]): SubRouter {
     let actualParentRouter: Router;
     let actualPaths: string[];
 
@@ -389,7 +389,7 @@ export class ExpressAPI extends BaseModule {
     };
   }
 
-  public listen(port: number = env.PORT, callback?: () => void): http.Server {
+  listen(port: number = env.PORT, callback?: () => void): http.Server {
     // the router is already mounted under /api (setupMiddleware); mounting it here again would serve every route
     // without the prefix (and without the api rate limit) as soon as the 404 handler moved behind it
     this.server = http.createServer(this.app);
@@ -402,7 +402,7 @@ export class ExpressAPI extends BaseModule {
     return this.server;
   }
 
-  public async close(): Promise<void> {
+  async close(): Promise<void> {
     if (!this.server) throw new Error("Server was not started yet");
 
     return new Promise((resolve, reject) => {
@@ -418,15 +418,15 @@ export class ExpressAPI extends BaseModule {
     });
   }
 
-  public getServer(): http.Server | null {
+  getServer(): http.Server | null {
     return this.server;
   }
 
-  public getApp(): Express {
+  getApp(): Express {
     return this.app;
   }
 
-  public getRouter(): Router {
+  getRouter(): Router {
     return this.router;
   }
 }

@@ -2,8 +2,8 @@ import { BaseModule } from "./BaseModule";
 import { ExpressAPI, SubRouter } from "@modules/express/Express";
 
 export abstract class APIModule extends BaseModule {
-  protected router: SubRouter;
-  private expressAPI: ExpressAPI;
+  protected readonly router: SubRouter;
+  private readonly expressAPI: ExpressAPI;
 
   constructor(moduleId: string, description: string, apiRoute: string, isPreAuthRoute: boolean = false) {
     if (!apiRoute.startsWith("/")) throw new Error("you most certainly don't want that.");

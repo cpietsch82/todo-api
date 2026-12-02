@@ -44,8 +44,8 @@ function toAdminUser(user: User, claims: AuthorizationClaims | undefined): Admin
  * AuthorizationService, which is injected.
  */
 export class AdminService extends BaseModule {
-  protected authorizationService: AuthorizationService;
-  protected userService: UserService;
+  private readonly authorizationService: AuthorizationService;
+  private readonly userService: UserService;
 
   constructor() {
     super("admin.service", "Business logic for administrative tasks");

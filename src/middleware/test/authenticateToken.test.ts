@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { SignJWT } from "jose";
 import env from "../../../env";
 import { createAuthMiddleware } from "@/middleware/authenticateToken";
-import TokenService, { JWT_AUDIENCE, JWT_ISSUER } from "@modules/authentication/TokenService";
+import AuthenticationTokenService, { JWT_AUDIENCE, JWT_ISSUER } from "@modules/authentication/AuthenticationTokenService";
 import { logger } from "@/utils/logger";
 import { createTestToken, generateUser } from "@tests/test.helpers";
 // registers the database cleanup hooks (users are removed after each test)
@@ -16,7 +16,7 @@ function run(authorization?: string) {
   const res = { setHeader: vi.fn() } as unknown as Response;
   const next = vi.fn() as unknown as NextFunction;
 
-  const middleware = createAuthMiddleware(resolveModule(TokenService));
+  const middleware = createAuthMiddleware(resolveModule(AuthenticationTokenService));
 
   return Promise.resolve(middleware(req, res, next) as unknown as Promise<void>).then(() => ({ req, res, next }));
 }

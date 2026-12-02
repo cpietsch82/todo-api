@@ -8,7 +8,7 @@ import { db } from "@/db";
 import env from "../../../../env";
 import { AuthenticationAPI } from "../AuthenticationAPI";
 import { refreshTokens } from "../schema/authentication.schema";
-import { REFRESH_TOKEN_REUSE_GRACE_MS } from "../TokenService";
+import { REFRESH_TOKEN_REUSE_GRACE_MS } from "../AuthenticationTokenService";
 import { configureTrustProxy } from "@modules/express/Express";
 import { getTestApp, getTestServer } from "@tests/integration.setup";
 

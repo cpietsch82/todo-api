@@ -36,14 +36,14 @@ interface Subscription {
  * heartbeat, so a connection ends when its user loses access or the access token expires.
  */
 export class CommentEventsService extends BaseModule {
-  protected todoService: TodoService;
+  private readonly todoService: TodoService;
   /** in subscription order, so the oldest connection of a user comes first */
   private subscriptions: Subscription[] = [];
   /** set by closeAll (shutdown): connections that arrive late are closed right away */
   private closing = false;
 
   constructor() {
-    super("comment.events.service", "Live distribution of comment events");
+    super("comment-events.service", "Live distribution of comment events");
     this.todoService = this.dependsOn(TodoService);
   }
 
@@ -151,3 +151,5 @@ export class CommentEventsService extends BaseModule {
     }
   }
 }
+
+export default CommentEventsService;

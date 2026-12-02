@@ -1,7 +1,7 @@
 import { resolveModule } from "../src/modules/core/resolveModule";
 import { User, users, Todo, todos } from "@/db/schema";
 import { db } from "@/db";
-import TokenService from "@/modules/authentication/TokenService";
+import AuthenticationTokenService from "@/modules/authentication/AuthenticationTokenService";
 import { buildJwtClaims, getPermissionsForRoles, type Permission, type UserRole } from "@/modules/authorization/permissions";
 import { todoComments, TodoComment, NewTodoComment } from "@/modules/todos/schema/todo.comment.schema";
 import { NewTodo } from "@/modules/todos/schema/todo.schema";
@@ -54,9 +54,9 @@ export interface TestTokenOptions {
 
 export async function createTestToken(user: User, options: TestTokenOptions = {}): Promise<string> {
   const roles = options.roles ?? [options.role ?? "user"];
-  const tokenService = resolveModule(TokenService);
+  const authenticationTokenService = resolveModule(AuthenticationTokenService);
 
-  return tokenService.generateAccessToken({
+  return authenticationTokenService.generateAccessToken({
     ...buildJwtClaims(user, {
       roles,
       permissions: options.permissions ?? getPermissionsForRoles(roles),

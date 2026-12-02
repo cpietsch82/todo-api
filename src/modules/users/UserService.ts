@@ -9,8 +9,8 @@ import { withRetryOnDeadlock } from "@/utils/dbErrors";
 import { TodoCommentService } from "@/modules/todos/TodoCommentService";
 
 export class UserService extends BaseModule {
-  protected todoListService: TodoListService;
-  protected todoCommentService: TodoCommentService;
+  private readonly todoListService: TodoListService;
+  private readonly todoCommentService: TodoCommentService;
 
   constructor() {
     super("user.service", "Business logic for User management");

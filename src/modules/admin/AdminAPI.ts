@@ -55,10 +55,10 @@ function toResponse(deployment: Deployment, { withOutput }: { withOutput: boolea
 }
 
 export class AdminAPI extends APIModule {
-  protected adminService: AdminService;
-  protected deploymentService: DeploymentService;
-  protected containerService: ContainerService;
-  protected versionService: VersionService;
+  private readonly adminService: AdminService;
+  private readonly deploymentService: DeploymentService;
+  private readonly containerService: ContainerService;
+  private readonly versionService: VersionService;
 
   constructor() {
     super("admin.api", "API Module for administrative tasks", "/admin");

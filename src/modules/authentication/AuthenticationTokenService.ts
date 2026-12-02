@@ -62,12 +62,12 @@ export interface RefreshTokenFamily {
 // (e.g. two tabs), not as theft.
 export const REFRESH_TOKEN_REUSE_GRACE_MS = 10_000;
 
-class TokenService extends BaseModule {
-  protected userService: UserService;
-  protected authorizationService: AuthorizationService;
+export class AuthenticationTokenService extends BaseModule {
+  private readonly userService: UserService;
+  private readonly authorizationService: AuthorizationService;
 
   constructor() {
-    super("auth.token.service", "Business Logic for Token Management");
+    super("authentication-token.service", "Business Logic for Token Management");
 
     this.userService = this.dependsOn(UserService);
     this.authorizationService = this.dependsOn(AuthorizationService);
@@ -208,7 +208,7 @@ class TokenService extends BaseModule {
     const accessToken = await this.generateAccessToken(buildJwtClaims(user, authorization));
 
     type Outcome = { rejection: RotationRejection } | { successor: { token: string; expiresAt: Date } };
-    const outcome = await db.transaction(async (tx): Promise<Outcome> => {
+    const outcome = await db.transaction(async (tx: DbTransaction): Promise<Outcome> => {
       // concurrent rotations of the same token wait here, the second one then sees it used (within the grace period)
       const [stored] = await tx.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash)).for("update");
       if (!stored) return { rejection: { reason: "REFRESH_TOKEN_INVALID" } };
@@ -312,4 +312,4 @@ class TokenService extends BaseModule {
   }
 }
 
-export default TokenService;
+export default AuthenticationTokenService;
