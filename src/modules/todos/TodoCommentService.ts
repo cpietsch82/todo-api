@@ -9,6 +9,7 @@ import { hasPermission } from "@/modules/authorization/permissions";
 import type { AccessingUser } from "./TodoService";
 import { TodoListService, type DbTransaction } from "@/modules/todo-lists/TodoListService";
 import { getPgConstraintName, isForeignKeyViolation, withRetryOnDeadlock } from "@/utils/dbErrors";
+import { HttpError } from "@/utils/HttpError";
 import { todoListMembers, todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
 import { extractMentionIds } from "./commentMentions";
 import { CommentEventsService, type CommentEvent } from "./CommentEventsService";
@@ -17,17 +18,17 @@ import { CommentEventsService, type CommentEvent } from "./CommentEventsService"
 type DbExecutor = typeof db | DbTransaction;
 
 /** the parent of a reply does not exist, belongs to another todo or is deleted */
-export class InvalidParentCommentError extends Error {
+export class InvalidParentCommentError extends HttpError {
   constructor() {
-    super("Invalid parent comment");
+    super(400, "Invalid parent comment");
     this.name = "InvalidParentCommentError";
   }
 }
 
 /** a mentioned user is neither owner nor member of the list of the todo, or the todo is in no list */
-export class InvalidMentionError extends Error {
+export class InvalidMentionError extends HttpError {
   constructor() {
-    super("Invalid mention");
+    super(400, "Invalid mention");
     this.name = "InvalidMentionError";
   }
 }
@@ -44,9 +45,9 @@ export function mapMentionForeignKeyError(error: unknown): never {
 }
 
 /** the comment to remove does not exist (anymore), or is already a placeholder where only a whole thread may go */
-export class CommentNotFoundError extends Error {
+export class CommentNotFoundError extends HttpError {
   constructor() {
-    super("Comment not found");
+    super(404, "Comment not found");
     this.name = "CommentNotFoundError";
   }
 }

@@ -6,6 +6,7 @@ import { TypedRequest, TypedRequestParams } from "../express/Express";
 import { typedHandler } from "@/utils/typedHandler";
 import { validateBody, validateParams } from "@/middleware/validate";
 import { requirePermissions, requireUserOwnership } from "@/middleware/permissions";
+import { HttpError } from "@/utils/HttpError";
 
 export class UserAPI extends APIModule {
   private readonly userService: UserService;
@@ -54,7 +55,7 @@ export class UserAPI extends APIModule {
     const { userId } = req.params;
 
     const user = await this.userService.getUserById(userId);
-    if (!user) return res.respondNotFound();
+    if (!user) throw HttpError.notFound();
 
     res.json(user);
   }
@@ -64,11 +65,11 @@ export class UserAPI extends APIModule {
     const { userId } = req.params;
 
     const existingUser = await this.userService.getUserById(userId);
-    if (!existingUser) return res.respondNotFound();
+    if (!existingUser) throw HttpError.notFound();
 
     const result = await this.userService.updateUser(userId, updates);
     // deleted by a concurrent request after the check above
-    if (!result) return res.respondNotFound();
+    if (!result) throw HttpError.notFound();
 
     res.json(result);
   }
@@ -77,11 +78,11 @@ export class UserAPI extends APIModule {
     const { userId } = req.params;
 
     const existingUser = await this.userService.getUserById(userId);
-    if (!existingUser) return res.respondNotFound();
+    if (!existingUser) throw HttpError.notFound();
 
     const result = await this.userService.deleteUser(userId);
     // deleted by a concurrent request after the check above
-    if (!result) return res.respondNotFound();
+    if (!result) throw HttpError.notFound();
 
     res.json(result);
   }

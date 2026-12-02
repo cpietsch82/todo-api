@@ -38,6 +38,18 @@ export class HttpError extends Error {
   static conflict(message = "Conflict", cause?: unknown) {
     return new HttpError(409, message, cause);
   }
+
+  static badGateway(message = "Bad gateway", cause?: unknown) {
+    return new HttpError(502, message, cause);
+  }
+
+  static serviceUnavailable(message = "Service unavailable", cause?: unknown) {
+    return new HttpError(503, message, cause);
+  }
+
+  static gatewayTimeout(message = "Gateway timeout", cause?: unknown) {
+    return new HttpError(504, message, cause);
+  }
 }
 
 export default HttpError;

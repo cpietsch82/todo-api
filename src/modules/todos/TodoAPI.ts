@@ -179,7 +179,7 @@ export class TodoAPI extends APIModule {
     // a move is checked once more under the locks of both lists
     const updatedTodo = await this.todoService.updateTodo(todoId, updates, req.user!, todo.listId);
     // deleted after the access check
-    if (!updatedTodo) return res.respondNotFound();
+    if (!updatedTodo) throw HttpError.notFound();
     res.json(updatedTodo);
   }
 
@@ -220,7 +220,7 @@ export class TodoAPI extends APIModule {
 
     const deletedTodo = await this.todoService.deleteTodo(todoId, req.user!, todo.listId);
     // deleted by someone else after the access check
-    if (!deletedTodo) return res.respondNotFound();
+    if (!deletedTodo) throw HttpError.notFound();
     res.json(deletedTodo);
   }
 }

@@ -8,6 +8,7 @@ import { createDockerOperationRateLimiter } from "@/middleware/rateLimit";
 import { validateBody, validateParams, validateQuery } from "@/middleware/validate";
 import { DOCKER_PERMISSIONS, type DockerPermission } from "@/modules/authorization/permissions";
 import { typedHandler } from "@/utils/typedHandler";
+import { HttpError } from "@/utils/HttpError";
 import { TypedRequest, TypedRequestBody, TypedRequestParams } from "../express/Express";
 import {
   AdminUserByIdParams,
@@ -172,7 +173,7 @@ export class AdminAPI extends APIModule {
 
   private async getDeployment(req: TypedRequestParams<DeploymentByIdParams>, res: Response) {
     const deployment = await this.deploymentService.getDeployment(req.params.deploymentId);
-    if (!deployment) return res.respondNotFound();
+    if (!deployment) throw HttpError.notFound();
 
     res.json(toResponse(deployment, { withOutput: true }));
   }
@@ -208,9 +209,9 @@ export class AdminAPI extends APIModule {
     const { tail } = res.locals.query as ContainerLogsQuery;
     const { service } = req.params;
     const { stale } = await this.containerService.getStatus();
-    if (stale) return res.respondServiceUnavailable("The updater does not report the containers, is it running?");
+    if (stale) throw HttpError.serviceUnavailable("The updater does not report the containers, is it running?");
     if (!(await this.containerService.isKnownService(service))) {
-      return res.respondNotFound(`There is no container of the service ${service}`);
+      throw HttpError.notFound(`There is no container of the service ${service}`);
     }
 
     const request = await this.containerService.requestLogs({
@@ -220,8 +221,8 @@ export class AdminAPI extends APIModule {
     });
     try {
       const answer = await this.containerService.waitForLogs(request.logRequestId);
-      if (!answer) return res.respondError("The updater did not answer in time", 504, true);
-      if (answer.status === "failed") return res.respondError(answer.error ?? "Reading the logs failed", 502, true);
+      if (!answer) throw HttpError.gatewayTimeout("The updater did not answer in time");
+      if (answer.status === "failed") throw HttpError.badGateway(answer.error ?? "Reading the logs failed");
 
       res.json({ service, tail, logs: answer.output ?? "", readAt: answer.finishedAt });
     } finally {
