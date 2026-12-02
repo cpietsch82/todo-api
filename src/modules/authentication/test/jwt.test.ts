@@ -1,9 +1,9 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect } from "vitest";
 import crypto from "node:crypto";
 import { SignJWT, UnsecuredJWT, decodeJwt, decodeProtectedHeader } from "jose";
 import env from "../../../../env";
-import AuthenticationTokenService, { JWT_AUDIENCE, JWT_ISSUER, type JwtPayload } from "@modules/authentication/AuthenticationTokenService";
+import AuthenticationTokenService, { JWT_AUDIENCE, JWT_ISSUER, type JwtPayload } from "@/modules/authentication/AuthenticationTokenService";
 
 const USER_ID = "550e8400-e29b-41d4-a716-446655440000";
 const CLAIMS = {

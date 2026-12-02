@@ -10,15 +10,15 @@ import {
   todoListMembers,
   todoLists,
   type TodoList,
-} from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoAPI } from "@modules/todos/TodoAPI";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
+} from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
 import {
   todoCommentMentions,
   todoComments,
-} from "@modules/todos/schema/todo.comment.schema";
-import { UserService } from "@modules/users/UserService";
-import { resolveModule } from "@modules/core/resolveModule";
+} from "@/modules/todos/schema/todo.comment.schema";
+import { UserService } from "@/modules/users/UserService";
+import { resolveModule } from "@/modules/core/resolveModule";
 import {
   createAuthHeader,
   generateTodo,

@@ -1,5 +1,5 @@
 import pinoHttp from "pino-http";
-import { logger } from "@utils/logger";
+import { logger } from "@/utils/logger";
 import { IncomingMessage } from "http";
 import { ServerResponse } from "http";
 

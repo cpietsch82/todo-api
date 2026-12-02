@@ -1,10 +1,10 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import type { Express, Request, Response } from "express";
-import { ExpressAPI, parseAllowedOrigins } from "@modules/express/Express";
-import { VersionService } from "@modules/express/VersionService";
+import { ExpressAPI, parseAllowedOrigins } from "@/modules/express/Express";
+import { VersionService } from "@/modules/express/VersionService";
 import { db } from "@/db";
 import { logger } from "@/utils/logger";
 import { HttpError } from "@/utils/HttpError";

@@ -1,14 +1,14 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import crypto from "node:crypto";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import env from "../../../../env";
-import AuthenticationTokenService, { REFRESH_TOKEN_REUSE_GRACE_MS } from "@modules/authentication/AuthenticationTokenService";
-import { startRefreshTokenCleanup } from "@modules/authentication/refreshTokenCleanup";
+import AuthenticationTokenService, { REFRESH_TOKEN_REUSE_GRACE_MS } from "@/modules/authentication/AuthenticationTokenService";
+import { startRefreshTokenCleanup } from "@/modules/authentication/refreshTokenCleanup";
 import { logger } from "@/utils/logger";
-import { refreshTokens } from "@modules/authentication/schema/authentication.schema";
+import { refreshTokens } from "@/modules/authentication/schema/authentication.schema";
 import { generateUser } from "@tests/test.helpers";
 // registers the database cleanup hooks (users are removed after each test)
 import "@tests/integration.setup";

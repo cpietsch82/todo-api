@@ -1,15 +1,15 @@
 import type { Request, Response } from "express";
-import { APIModule } from "../core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { AdminService } from "./AdminService";
 import { DeploymentService } from "./DeploymentService";
-import { VersionService } from "../express/VersionService";
+import { VersionService } from "@/modules/express/VersionService";
 import { requireAnyFreshPermission, requireFreshPermissions } from "@/middleware/permissions";
 import { createDockerOperationRateLimiter } from "@/middleware/rateLimit";
 import { validateBody, validateParams, validateQuery } from "@/middleware/validate";
 import { DOCKER_PERMISSIONS, type DockerPermission } from "@/modules/authorization/permissions";
 import { typedHandler } from "@/utils/typedHandler";
 import { HttpError } from "@/utils/HttpError";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "../express/Express";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/Express";
 import {
   AdminUserByIdParams,
   adminUserByIdSchema,

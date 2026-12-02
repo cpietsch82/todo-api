@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { BaseModule } from "@modules/core/BaseModule";
-import { DependencyCycleError, resolveModule, resolveModules } from "@modules/core/resolveModule";
-import { TodoListService } from "@modules/todo-lists/TodoListService";
+import { BaseModule } from "@/modules/core/BaseModule";
+import { DependencyCycleError, resolveModule, resolveModules } from "@/modules/core/resolveModule";
+import { TodoListService } from "@/modules/todo-lists/TodoListService";
 
 function catchError(fn: () => unknown): unknown {
   try {

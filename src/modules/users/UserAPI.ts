@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
-import { APIModule } from "../core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { UserService } from "./UserService";
 import { UpdateUserBody, updateUserSchema, UserByIdParams, userByIdSchema } from "./schema/user.schema";
-import { TypedRequest, TypedRequestParams } from "../express/Express";
+import { TypedRequest, TypedRequestParams } from "@/modules/express/Express";
 import { typedHandler } from "@/utils/typedHandler";
 import { validateBody, validateParams } from "@/middleware/validate";
 import { requirePermissions, requireUserOwnership } from "@/middleware/permissions";

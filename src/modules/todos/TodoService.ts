@@ -1,9 +1,9 @@
 import { db, type DbTransaction } from "@/db";
 import { and, asc, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { HttpError } from "@/utils/HttpError";
 import { withRetryOnDeadlock } from "@/utils/dbErrors";
-import { todos, type UpdateTodo, type NewTodo, type Todo } from "@/modules/todos/schema/todo.schema";
+import { todos, type UpdateTodo, type NewTodo, type Todo } from "./schema/todo.schema";
 import { hasPermission, type Permission } from "@/modules/authorization/permissions";
 import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { lockList, lockUsers } from "@/modules/todo-lists/locks";

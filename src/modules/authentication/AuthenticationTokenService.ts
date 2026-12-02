@@ -1,11 +1,11 @@
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { JWTPayload, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import crypto from "node:crypto";
 import env from "../../../env";
-import UserService from "../users/UserService";
-import { buildJwtClaims, type Permission } from "../authorization/permissions";
-import AuthorizationService from "../authorization/AuthorizationService";
+import UserService from "@/modules/users/UserService";
+import { buildJwtClaims, type Permission } from "@/modules/authorization/permissions";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
 import { db, type DbExecutor, type DbTransaction } from "@/db";
 import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { refreshTokens, type RefreshTokenRecord } from "./schema/authentication.schema";

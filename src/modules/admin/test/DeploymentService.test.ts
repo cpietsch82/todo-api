@@ -1,10 +1,10 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { deployments } from "@modules/admin/schema/deployment.schema";
-import DeploymentService, { MAX_OUTPUT_LENGTH, trimOutput } from "@modules/admin/DeploymentService";
+import { deployments } from "@/modules/admin/schema/deployment.schema";
+import DeploymentService, { MAX_OUTPUT_LENGTH, trimOutput } from "@/modules/admin/DeploymentService";
 import { HttpError } from "@/utils/HttpError";
 import { getPgErrorCode } from "@/utils/dbErrors";
 import { generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";

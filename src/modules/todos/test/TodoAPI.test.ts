@@ -1,8 +1,8 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import { TodoAPI } from "@modules/todos/TodoAPI";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
 import { User } from "@/db/schema";
 
 import { createAuthHeader, generateTodo, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";

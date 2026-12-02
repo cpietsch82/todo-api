@@ -1,12 +1,12 @@
 import { comparePasswords, hashPassword } from "@/utils/passwords";
-import { BaseModule } from "../core/BaseModule";
-import { users } from "../users/schema/user.schema";
+import { BaseModule } from "@/modules/core/BaseModule";
+import { users } from "@/modules/users/schema/user.schema";
 import { db } from "@/db";
 import { authentications } from "./schema/authentication.schema";
 import { eq } from "drizzle-orm";
 import AuthenticationTokenService from "./AuthenticationTokenService";
-import { buildJwtClaims } from "../authorization/permissions";
-import AuthorizationService from "../authorization/AuthorizationService";
+import { buildJwtClaims } from "@/modules/authorization/permissions";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
 import { HttpError } from "@/utils/HttpError";
 import { isUniqueViolation } from "@/utils/dbErrors";
 import crypto from "node:crypto";

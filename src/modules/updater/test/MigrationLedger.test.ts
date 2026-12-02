@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { db } from "@/db";
 import fs from "node:fs";
 import path from "node:path";
-import { DrizzleMigrationLedger } from "@modules/updater/MigrationLedger";
+import { DrizzleMigrationLedger } from "@/modules/updater/MigrationLedger";
 // the test database has all migrations applied (tests/setup.ts)
 import "@tests/integration.setup";
 

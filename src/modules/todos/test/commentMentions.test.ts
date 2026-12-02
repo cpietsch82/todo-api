@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractMentionIds } from "../commentMentions";
+import { extractMentionIds } from "@/modules/todos/commentMentions";
 
 const A = "3f2a5b1e-0000-4000-8000-000000000001";
 const B = "3f2a5b1e-0000-4000-8000-000000000002";

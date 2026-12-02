@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import request from "supertest";
-import { configureTrustProxy } from "@modules/express/Express";
+import { configureTrustProxy } from "@/modules/express/Express";
 import { createRateLimiter } from "@/middleware/rateLimit";
 import { listenOnLoopback } from "@tests/supertest.loopback";
 

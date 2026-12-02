@@ -2,11 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import type { Todo, User } from "@/db/schema";
-import { todoListMembers, todoLists, type MemberRole } from "@modules/todo-lists/schema/todo-list.schema";
-import { todos } from "@modules/todos/schema/todo.schema";
-import { CommentEventsService, type CommentEvent, type CommentStream } from "@modules/todos/CommentEventsService";
+import { todoListMembers, todoLists, type MemberRole } from "@/modules/todo-lists/schema/todo-list.schema";
+import { todos } from "@/modules/todos/schema/todo.schema";
+import { CommentEventsService, type CommentEvent, type CommentStream } from "@/modules/todos/CommentEventsService";
 import { generateTodo, generateUser } from "@tests/test.helpers";
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { logger } from "@/utils/logger";
 
 interface FakeStream extends CommentStream {

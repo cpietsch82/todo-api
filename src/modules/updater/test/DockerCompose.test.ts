@@ -3,9 +3,9 @@ import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { DockerCompose } from "@modules/updater/DockerCompose";
-import { DeployEnvFile } from "@modules/updater/DeployEnvFile";
-import { ProcessCommandRunner } from "@modules/updater/CommandRunner";
+import { DockerCompose } from "@/modules/updater/DockerCompose";
+import { DeployEnvFile } from "@/modules/updater/DeployEnvFile";
+import { ProcessCommandRunner } from "@/modules/updater/CommandRunner";
 import { FakeDocker } from "./FakeDocker";
 
 describe("DockerCompose", () => {

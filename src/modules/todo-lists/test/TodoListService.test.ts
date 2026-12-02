@@ -1,13 +1,13 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { todos, users, type User } from "@/db/schema";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
-import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoListService } from "@modules/todo-lists/TodoListService";
-import { hasListRole } from "@modules/todo-lists/listRoles";
-import UserService from "@modules/users/UserService";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
+import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoListService } from "@/modules/todo-lists/TodoListService";
+import { hasListRole } from "@/modules/todo-lists/listRoles";
+import UserService from "@/modules/users/UserService";
 import { generateTodo, generateUser } from "@tests/test.helpers";
 // registers the database cleanup hooks
 import "@tests/integration.setup";

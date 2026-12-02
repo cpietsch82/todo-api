@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { AnyColumn, and, asc, eq, isNull, SQLWrapper } from "drizzle-orm";
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { users, type NewUser, type UpdateUser, type User } from "./schema/user.schema";
 import { todos } from "@/modules/todos/schema/todo.schema";
 import { todoLists } from "@/modules/todo-lists/schema/todo-list.schema";

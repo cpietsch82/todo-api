@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { RELEASE_TAG_PATTERN } from "../DeploymentService";
-import { DEFAULT_LOG_TAIL, MAX_LOG_TAIL, SERVICE_NAME_PATTERN } from "../ContainerService";
+import { RELEASE_TAG_PATTERN } from "@/modules/admin/DeploymentService";
+import { DEFAULT_LOG_TAIL, MAX_LOG_TAIL, SERVICE_NAME_PATTERN } from "@/modules/admin/ContainerService";
 
 // body of POST /admin/deployments/pull and /deploy. Unknown fields are rejected, so nothing else can be smuggled in.
 export const deploymentTagSchema = z

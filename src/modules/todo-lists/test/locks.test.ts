@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { db } from "@/db";
-import { todoLists } from "@modules/todo-lists/schema/todo-list.schema";
-import { lockList, lockUsers } from "@modules/todo-lists/locks";
+import { todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
+import { lockList, lockUsers } from "@/modules/todo-lists/locks";
 import { HttpError } from "@/utils/HttpError";
 import { generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 

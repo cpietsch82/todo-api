@@ -1,6 +1,6 @@
 import { db, type DbTransaction } from "@/db";
 import { and, asc, count, eq, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
-import { BaseModule } from "@modules/core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { hasPermission } from "@/modules/authorization/permissions";
 import { todos, type Todo } from "@/modules/todos/schema/todo.schema";
 import type { AccessingUser } from "@/modules/todos/TodoService";

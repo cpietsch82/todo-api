@@ -4,7 +4,7 @@ import { todos } from "./todo.schema";
 import { users } from "@/db/schema";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import z from "zod";
-import { type CommentCursor, decodeCommentCursor } from "../commentCursor";
+import { type CommentCursor, decodeCommentCursor } from "@/modules/todos/commentCursor";
 
 export const todoComments = pgTable(
   "todo_comments",

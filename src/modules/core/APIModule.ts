@@ -1,5 +1,5 @@
 import { BaseModule } from "./BaseModule";
-import { ExpressAPI, SubRouter } from "@modules/express/Express";
+import { ExpressAPI, SubRouter } from "@/modules/express/Express";
 
 export abstract class APIModule extends BaseModule {
   protected readonly router: SubRouter;

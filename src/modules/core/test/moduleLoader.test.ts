@@ -3,11 +3,11 @@ import path from "node:path";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { Server } from "node:http";
-import { APIModule } from "@modules/core/APIModule";
-import { BaseModule } from "@modules/core/BaseModule";
-import { DependencyCycleError } from "@modules/core/resolveModule";
-import { findModuleFiles, loadModules } from "@modules/core/moduleLoader";
-import { TodoListContactAPI } from "@modules/todo-lists/TodoListContactAPI";
+import { APIModule } from "@/modules/core/APIModule";
+import { BaseModule } from "@/modules/core/BaseModule";
+import { DependencyCycleError } from "@/modules/core/resolveModule";
+import { findModuleFiles, loadModules } from "@/modules/core/moduleLoader";
+import { TodoListContactAPI } from "@/modules/todo-lists/TodoListContactAPI";
 import { getTestServer } from "@tests/integration.setup";
 
 // Source scan independent of the loader: every "class X extends APIModule|BaseModule" in *API.ts and *Service.ts under src/modules, without test folders.

@@ -1,8 +1,8 @@
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { users, type User } from "@/modules/users/schema/user.schema";
 import { AuthorizationService, type RoleDefinition } from "@/modules/authorization/AuthorizationService";
 import type { AuthorizationClaims, Permission, RoleName } from "@/modules/authorization/permissions";
-import { UserService } from "../users/UserService";
+import { UserService } from "@/modules/users/UserService";
 
 /** A user as the admin area shows it: the profile plus the roles and the permissions that follow from them. */
 export interface AdminUser {

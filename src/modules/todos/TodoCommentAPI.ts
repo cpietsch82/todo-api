@@ -1,5 +1,5 @@
 import { validateBody, validateParams, validateQuery } from "@/middleware/validate";
-import { APIModule } from "../core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import {
   type CommentPageQuery,
   commentPageQuerySchema,
@@ -13,7 +13,7 @@ import {
   updateTodoCommentSchema,
 } from "./schema/todo.comment.schema";
 import { typedHandler } from "@/utils/typedHandler";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "../express/Express";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/Express";
 import type { Request, Response } from "express";
 import { TodoCommentService } from "./TodoCommentService";
 import { HttpError } from "@/utils/HttpError";

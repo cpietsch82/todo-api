@@ -1,6 +1,6 @@
 import { db, type DbTransaction } from "@/db";
 import { and, asc, count, eq, inArray, ne, or } from "drizzle-orm";
-import { BaseModule } from "@modules/core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { users } from "@/modules/users/schema/user.schema";
 import { HttpError } from "@/utils/HttpError";
 import { withRetryOnDeadlock } from "@/utils/dbErrors";

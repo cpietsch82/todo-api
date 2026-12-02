@@ -1,5 +1,5 @@
 import { db, type DbExecutor, type DbTransaction } from "@/db";
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { NewTodoComment, TodoComment, todoCommentMentions, todoComments, UpdateTodoComment } from "./schema/todo.comment.schema";
 import { type Todo, todos } from "./schema/todo.schema";
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";

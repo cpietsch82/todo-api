@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import cookieParser from "cookie-parser";
-import { APIModule } from "../core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { AuthenticationService } from "./AuthenticationService";
-import { TypedRequestBody } from "../express/Express";
+import { TypedRequestBody } from "@/modules/express/Express";
 import { validateBody } from "@/middleware/validate";
 import { typedHandler } from "@/utils/typedHandler";
 import {

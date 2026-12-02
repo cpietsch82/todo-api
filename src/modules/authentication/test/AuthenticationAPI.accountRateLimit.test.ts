@@ -1,9 +1,9 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import env from "../../../../env";
-import { AuthenticationAPI } from "../AuthenticationAPI";
+import { AuthenticationAPI } from "@/modules/authentication/AuthenticationAPI";
 import { getTestServer } from "@tests/integration.setup";
 import { db } from "@/db";
 import { users, authentications } from "@/db/schema";

@@ -1,11 +1,11 @@
 import type { Request, Response } from "express";
-import { APIModule } from "@modules/core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { validateBody, validateParams } from "@/middleware/validate";
 import { requireListRole, requirePermissions } from "@/middleware/permissions";
 import { typedHandler } from "@/utils/typedHandler";
 import { HttpError } from "@/utils/HttpError";
 import { hasPermission } from "@/modules/authorization/permissions";
-import type { TypedRequest, TypedRequestBody } from "../express/Express";
+import type { TypedRequest, TypedRequestBody } from "@/modules/express/Express";
 import { TodoListService } from "./TodoListService";
 import { TodoListMemberService } from "./TodoListMemberService";
 import { TodoListInvitationService } from "./TodoListInvitationService";

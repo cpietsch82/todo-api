@@ -1,15 +1,15 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import bcrypt from "bcrypt";
 import { eq } from "drizzle-orm";
-import { AuthenticationAPI } from "../AuthenticationAPI";
+import { AuthenticationAPI } from "@/modules/authentication/AuthenticationAPI";
 import { getTestServer } from "@tests/integration.setup";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { updateUserSchema } from "@/modules/users/schema/user.schema";
-import { loginSchema, registerSchema } from "../schema/authentication.schema";
+import { loginSchema, registerSchema } from "@/modules/authentication/schema/authentication.schema";
 
 const PAYLOAD = {
   email: "Max.Mustermann@Example.COM",

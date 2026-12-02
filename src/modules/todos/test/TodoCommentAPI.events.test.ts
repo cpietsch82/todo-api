@@ -3,15 +3,15 @@ import request from "supertest";
 import type { Server } from "node:http";
 import { db } from "@/db";
 import type { Todo, User } from "@/db/schema";
-import { todoListMembers, todoLists } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoAPI } from "@modules/todos/TodoAPI";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
-import { CommentEventsService, type CommentStream } from "@modules/todos/CommentEventsService";
+import { todoListMembers, todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
+import { CommentEventsService, type CommentStream } from "@/modules/todos/CommentEventsService";
 import { createAuthHeader, generateTodo, generateTodoComment, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
-import { TodoCommentService } from "@modules/todos/TodoCommentService";
-import { resolveModule } from "@modules/core/resolveModule";
+import { TodoCommentService } from "@/modules/todos/TodoCommentService";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { logger } from "@/utils/logger";
 
 interface FakeStream extends CommentStream {

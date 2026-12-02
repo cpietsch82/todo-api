@@ -1,16 +1,16 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { Todo, User } from "@/db/schema";
-import { todoListMembers, todoLists, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoAPI } from "@modules/todos/TodoAPI";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
-import { TodoCommentService } from "@modules/todos/TodoCommentService";
-import { decodeCommentCursor } from "@modules/todos/commentCursor";
+import { todoListMembers, todoLists, type TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
+import { TodoCommentService } from "@/modules/todos/TodoCommentService";
+import { decodeCommentCursor } from "@/modules/todos/commentCursor";
 import { pglite } from "@tests/test.db";
 import {
   createAuthHeader,

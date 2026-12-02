@@ -1,14 +1,14 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import { AuthenticationAPI } from "../AuthenticationAPI";
+import { AuthenticationAPI } from "@/modules/authentication/AuthenticationAPI";
 import { getTestServer } from "@tests/integration.setup";
 import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { refreshTokens } from "../schema/authentication.schema";
-import { REFRESH_TOKEN_REUSE_GRACE_MS } from "../AuthenticationTokenService";
+import { refreshTokens } from "@/modules/authentication/schema/authentication.schema";
+import { REFRESH_TOKEN_REUSE_GRACE_MS } from "@/modules/authentication/AuthenticationTokenService";
 
 const VALID_REGISTER_PAYLOAD = {
   email: "john.doe@example.com",

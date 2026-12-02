@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import * as schema from "../src/db/schema";
+import * as schema from "@/db/schema";
 
 // In-memory PostgreSQL instance — used exclusively in tests.
 // Production code connects via postgres-js (src/db/index.ts).

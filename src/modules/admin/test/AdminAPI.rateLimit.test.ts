@@ -1,10 +1,10 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import env from "../../../../env";
-import { AdminAPI } from "@modules/admin/AdminAPI";
-import AuthorizationService from "@modules/authorization/AuthorizationService";
+import { AdminAPI } from "@/modules/admin/AdminAPI";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
 import { createAuthHeader, generateUser } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 

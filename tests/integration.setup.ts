@@ -1,9 +1,9 @@
 // tests/setup/integration.setup.ts
-import { resolveModule } from "../src/modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { beforeAll, afterAll, afterEach } from "vitest";
 import { Express } from "express";
 import type { Server } from "node:http";
-import { ExpressAPI } from "../src/modules/express/Express";
+import { ExpressAPI } from "@/modules/express/Express";
 import { listenOnLoopback } from "./supertest.loopback";
 import { db } from "@/db";
 import { todos, todoLists, users, authentications, deployments, containerStatus, containerLogRequests } from "@/db/schema";

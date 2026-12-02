@@ -1,4 +1,4 @@
-import { resolveModule } from "../src/modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { User, users, Todo, todos } from "@/db/schema";
 import { db } from "@/db";
 import AuthenticationTokenService from "@/modules/authentication/AuthenticationTokenService";

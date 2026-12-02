@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { APIModule } from "@modules/core/APIModule";
-import { resolveModule } from "@modules/core/resolveModule";
-import { VersionService } from "@modules/express/VersionService";
+import { APIModule } from "@/modules/core/APIModule";
+import { resolveModule } from "@/modules/core/resolveModule";
+import { VersionService } from "@/modules/express/VersionService";
 
 let seenInRoutes: VersionService | undefined;
 

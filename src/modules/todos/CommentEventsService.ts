@@ -1,4 +1,4 @@
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { TodoService, type AccessingUser } from "./TodoService";
 import type { CommentRemoval, DiscussionComment } from "./TodoCommentService";
 

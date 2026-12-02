@@ -1,10 +1,10 @@
 import type { Request, Response } from "express";
-import { APIModule } from "@modules/core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { validateParams } from "@/middleware/validate";
 import { requirePermissions } from "@/middleware/permissions";
 import { typedHandler } from "@/utils/typedHandler";
 import { HttpError } from "@/utils/HttpError";
-import type { TypedRequestParams } from "../express/Express";
+import type { TypedRequestParams } from "@/modules/express/Express";
 import { TodoListService } from "./TodoListService";
 import { TodoListInvitationService } from "./TodoListInvitationService";
 import { invitationByIdSchema, type InvitationByIdParams } from "./schema/sharing.schema";

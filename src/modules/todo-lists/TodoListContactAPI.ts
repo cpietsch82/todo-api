@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { APIModule } from "@modules/core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { requirePermissions } from "@/middleware/permissions";
 import { TodoListMemberService } from "./TodoListMemberService";
 

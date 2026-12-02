@@ -1,6 +1,6 @@
 import { db, type DbExecutor } from "@/db";
-import { BaseModule } from "@modules/core/BaseModule";
-import { permissions, rolePermissions, roles, userRoles } from "@/modules/authorization/schema/authorization.schema";
+import { BaseModule } from "@/modules/core/BaseModule";
+import { permissions, rolePermissions, roles, userRoles } from "./schema/authorization.schema";
 import { users } from "@/modules/users/schema/user.schema";
 import { asc, eq, inArray } from "drizzle-orm";
 import { HttpError } from "@/utils/HttpError";
@@ -9,7 +9,7 @@ import {
   type AuthorizationClaims,
   type Permission,
   type RoleName,
-} from "@/modules/authorization/permissions";
+} from "./permissions";
 
 const DEFAULT_ROLE_NAME: RoleName = "user";
 

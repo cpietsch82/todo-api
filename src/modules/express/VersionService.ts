@@ -1,4 +1,4 @@
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import packageJson from "../../../package.json";
 
 export class VersionService extends BaseModule {

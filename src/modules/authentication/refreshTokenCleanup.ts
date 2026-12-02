@@ -1,6 +1,6 @@
 import AuthenticationTokenService from "./AuthenticationTokenService";
 import { logger } from "@/utils/logger";
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 
 export const REFRESH_TOKEN_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 

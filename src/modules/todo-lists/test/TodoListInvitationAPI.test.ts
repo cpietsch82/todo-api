@@ -1,4 +1,4 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
@@ -11,11 +11,11 @@ import {
   todoLists,
   type MemberRole,
   type TodoList,
-} from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoListAPI } from "@modules/todo-lists/TodoListAPI";
-import { TodoListInvitationAPI } from "@modules/todo-lists/TodoListInvitationAPI";
-import { TodoListInvitationService } from "@modules/todo-lists/TodoListInvitationService";
-import { MAX_MEMBERS_PER_LIST } from "@modules/todo-lists/limits";
+} from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoListAPI } from "@/modules/todo-lists/TodoListAPI";
+import { TodoListInvitationAPI } from "@/modules/todo-lists/TodoListInvitationAPI";
+import { TodoListInvitationService } from "@/modules/todo-lists/TodoListInvitationService";
+import { MAX_MEMBERS_PER_LIST } from "@/modules/todo-lists/limits";
 import { createAuthHeader, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 

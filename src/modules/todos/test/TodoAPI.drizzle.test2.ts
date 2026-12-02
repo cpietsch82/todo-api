@@ -1,9 +1,9 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
-import { ExpressAPI } from "@modules/express/Express";
+import { ExpressAPI } from "@/modules/express/Express";
 import type { Express } from "express";
-import { TodoAPI } from "@modules/todos/TodoAPI";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
 import { InsertTodoSchema } from "@/modules/todos/schema/todo.schema";
 
 describe("TodoAPI with drizzle-zod", () => {

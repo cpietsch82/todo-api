@@ -9,7 +9,7 @@ import {
   hasPermission,
   isExplicitPermission,
   ROLE_PERMISSIONS,
-} from "@modules/authorization/permissions";
+} from "@/modules/authorization/permissions";
 
 describe("permissions", () => {
   // ---------------------------------------------------------------------------

@@ -1,11 +1,11 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import { AdminAPI } from "@modules/admin/AdminAPI";
-import { UserAPI } from "@modules/users/UserAPI";
-import AuthorizationService from "@modules/authorization/AuthorizationService";
-import { getPermissionsForRoles, type UserRole } from "@modules/authorization/permissions";
+import { AdminAPI } from "@/modules/admin/AdminAPI";
+import { UserAPI } from "@/modules/users/UserAPI";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
+import { getPermissionsForRoles, type UserRole } from "@/modules/authorization/permissions";
 import { createAuthHeader, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import type { User } from "@/db/schema";

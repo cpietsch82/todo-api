@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import request from "supertest";
-import { findModuleFiles, loadModules } from "@modules/core/moduleLoader";
+import { findModuleFiles, loadModules } from "@/modules/core/moduleLoader";
 import { getTestServer } from "@tests/integration.setup";
 import { createAuthHeader, generateUser } from "@tests/test.helpers";
 

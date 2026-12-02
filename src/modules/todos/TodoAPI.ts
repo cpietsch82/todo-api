@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { APIModule } from "@modules/core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { TodoService } from "./TodoService";
 import { TodoCommentService } from "./TodoCommentService";
 import {
@@ -19,7 +19,7 @@ import {
   requireTodoDeleteAccess,
   requireTodoEditAccess,
 } from "@/middleware/permissions";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "../express/Express";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/Express";
 import { typedHandler } from "@/utils/typedHandler";
 import { HttpError } from "@/utils/HttpError";
 import { TodoListService } from "@/modules/todo-lists/TodoListService";

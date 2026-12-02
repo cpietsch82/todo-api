@@ -1,24 +1,24 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
-import ContainerService, { STATUS_STALE_AFTER_MS } from "@modules/admin/ContainerService";
-import { containerLogRequests, containerStatus } from "@modules/admin/schema/container.schema";
-import { ContainerReporter } from "@modules/updater/ContainerReporter";
-import { DockerCompose } from "@modules/updater/DockerCompose";
-import { FakeDocker } from "@modules/updater/test/FakeDocker";
+import ContainerService, { STATUS_STALE_AFTER_MS } from "@/modules/admin/ContainerService";
+import { containerLogRequests, containerStatus } from "@/modules/admin/schema/container.schema";
+import { ContainerReporter } from "@/modules/updater/ContainerReporter";
+import { DockerCompose } from "@/modules/updater/DockerCompose";
+import { FakeDocker } from "@/modules/updater/test/FakeDocker";
 import request from "supertest";
 import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { AdminAPI } from "@modules/admin/AdminAPI";
-import DeploymentService from "@modules/admin/DeploymentService";
-import { deployments } from "@modules/admin/schema/deployment.schema";
-import { VersionService } from "@modules/express/VersionService";
-import AuthorizationService from "@modules/authorization/AuthorizationService";
-import { permissions, rolePermissions, roles, userRoles } from "@modules/authorization/schema/authorization.schema";
+import { AdminAPI } from "@/modules/admin/AdminAPI";
+import DeploymentService from "@/modules/admin/DeploymentService";
+import { deployments } from "@/modules/admin/schema/deployment.schema";
+import { VersionService } from "@/modules/express/VersionService";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
+import { permissions, rolePermissions, roles, userRoles } from "@/modules/authorization/schema/authorization.schema";
 import { createAuthHeader, generateUser, NON_EXISTENT_UUID, UUID_REGEX } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import type { User } from "@/db/schema";
-import type { UserRole } from "@modules/authorization/permissions";
+import type { UserRole } from "@/modules/authorization/permissions";
 
 describe("AdminAPI", () => {
   const authorizationService = resolveModule(AuthorizationService);

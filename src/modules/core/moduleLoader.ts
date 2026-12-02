@@ -1,9 +1,9 @@
 import path from "node:path";
 import { readdirSync } from "node:fs";
-import { BaseModule } from "@modules/core/BaseModule";
-import { resolveModules, type ModuleClass } from "@modules/core/resolveModule";
+import { BaseModule } from "./BaseModule";
+import { resolveModules, type ModuleClass } from "./resolveModule";
 import { logger } from "@/utils/logger";
-import { APIModule } from "@modules/core/APIModule";
+import { APIModule } from "./APIModule";
 
 const ABSTRACT_BASES = new Set<unknown>([APIModule]);
 

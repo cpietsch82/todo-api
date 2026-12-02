@@ -1,5 +1,5 @@
-import { ExpressAPI } from "@modules/express/Express";
-import { findModuleFiles, loadModules } from "@modules/core/moduleLoader";
+import { ExpressAPI } from "@/modules/express/Express";
+import { findModuleFiles, loadModules } from "@/modules/core/moduleLoader";
 import { waitForDatabase } from "@/db";
 import { startRefreshTokenCleanup } from "@/modules/authentication/refreshTokenCleanup";
 import { CommentEventsService } from "@/modules/todos/CommentEventsService";

@@ -4,14 +4,14 @@ import http, { type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { db } from "@/db";
 import type { Todo, User } from "@/db/schema";
-import { todoListMembers, todoLists } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoAPI } from "@modules/todos/TodoAPI";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
-import { CommentEventsService, MAX_COMMENT_STREAMS_PER_USER } from "@modules/todos/CommentEventsService";
+import { todoListMembers, todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
+import { CommentEventsService, MAX_COMMENT_STREAMS_PER_USER } from "@/modules/todos/CommentEventsService";
 import { createAuthHeader, generateTodo, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
-import { TodoService } from "@modules/todos/TodoService";
-import { resolveModule } from "@modules/core/resolveModule";
+import { TodoService } from "@/modules/todos/TodoService";
+import { resolveModule } from "@/modules/core/resolveModule";
 
 interface OpenStream extends IncomingMessage {
   status: number;

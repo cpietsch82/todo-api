@@ -1,16 +1,16 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { todos, users } from "@/db/schema";
-import AuthorizationService from "@modules/authorization/AuthorizationService";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
 import {
   createTodoListSchema,
   todoListInvitations,
   todoListMembers,
   todoLists,
-} from "@modules/todo-lists/schema/todo-list.schema";
-import { createTodoSchema, updateTodoSchema } from "@modules/todos/schema/todo.schema";
+} from "@/modules/todo-lists/schema/todo-list.schema";
+import { createTodoSchema, updateTodoSchema } from "@/modules/todos/schema/todo.schema";
 import { generateTodo, generateUser } from "@tests/test.helpers";
 import { getPgConstraintName } from "@/utils/dbErrors";
 // registers the database cleanup hooks

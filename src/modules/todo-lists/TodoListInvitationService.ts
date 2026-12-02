@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { and, asc, count, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
-import { BaseModule } from "@modules/core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { users } from "@/modules/users/schema/user.schema";
 import { HttpError } from "@/utils/HttpError";
 import { withRetryOnDeadlock } from "@/utils/dbErrors";

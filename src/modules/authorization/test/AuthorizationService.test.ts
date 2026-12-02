@@ -1,10 +1,10 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { AuthorizationService } from "@modules/authorization/AuthorizationService";
-import { roles, userRoles } from "@modules/authorization/schema/authorization.schema";
-import { DOCKER_PERMISSIONS, ROLE_PERMISSIONS } from "@modules/authorization/permissions";
+import { AuthorizationService } from "@/modules/authorization/AuthorizationService";
+import { roles, userRoles } from "@/modules/authorization/schema/authorization.schema";
+import { DOCKER_PERMISSIONS, ROLE_PERMISSIONS } from "@/modules/authorization/permissions";
 import { NON_EXISTENT_UUID, generateUser } from "@tests/test.helpers";
 // registers the database cleanup hooks (users are removed after each test)
 import "@tests/integration.setup";

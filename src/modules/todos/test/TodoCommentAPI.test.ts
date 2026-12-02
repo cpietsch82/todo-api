@@ -1,15 +1,15 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
-import { TodoAPI } from "@modules/todos/TodoAPI";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
 import { User, Todo } from "@/db/schema";
 import { createAuthHeader, generateTodo, generateTodoComment, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import { db } from "@/db";
 import { eq } from "drizzle-orm";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
 
 describe("TodoCommentAPI", () => {
   let server: Server;

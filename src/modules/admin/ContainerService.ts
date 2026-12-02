@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { and, eq, lt, sql } from "drizzle-orm";
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import {
   containerLogRequests,
   containerStatus,

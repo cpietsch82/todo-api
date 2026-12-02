@@ -9,7 +9,7 @@ import UserService from "@/modules/users/UserService";
 import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { hasListRole } from "@/modules/todo-lists/listRoles";
 import type { ListRole, TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 
 declare global {
   namespace Express {

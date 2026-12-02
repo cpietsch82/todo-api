@@ -1,6 +1,6 @@
 import express from "express";
 import type { NextFunction, Request, Response, Express, Router, RequestHandler } from "express";
-import { BaseModule } from "@modules/core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import env from "../../../env";
 import http, { STATUS_CODES } from "http";
 import helmet from "helmet";
@@ -12,7 +12,7 @@ import { httpLogger } from "@/middleware/httpLogger";
 import { createAuthMiddleware } from "@/middleware/authenticateToken";
 import { additionalRequestDetailsForTesting } from "@/middleware/additionalRequestDetailsForTesting";
 import { globalErrorHandler } from "@/middleware/globalErrorHandler";
-import AuthenticationTokenService from "../authentication/AuthenticationTokenService";
+import AuthenticationTokenService from "@/modules/authentication/AuthenticationTokenService";
 import { requireAuthentication } from "@/middleware/permissions";
 // import https from "https";
 import { sql } from "drizzle-orm";
