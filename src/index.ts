@@ -24,7 +24,7 @@ async function bootstrap() {
 
   // graceful shutdown
   const shutdown = async (signal: string) => {
-    console.log(`\n${signal} received, shutting down gracefully...`);
+    logger.info({ signal }, "Shutting down gracefully");
     stopRefreshTokenCleanup();
     stopCommentHeartbeat();
     // open streams would keep server.close() waiting forever
@@ -37,7 +37,9 @@ async function bootstrap() {
   process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
+// the logger exists before bootstrap runs (created on import); pino writes out its transports in its own exit hook,
+// so the line is not lost by the process.exit right after it
 bootstrap().catch((error) => {
-  console.error("Failed to start application: ", error);
+  logger.fatal({ err: error }, "Failed to start application");
   process.exit(1);
 });
