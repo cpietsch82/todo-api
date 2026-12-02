@@ -4,6 +4,7 @@ import { APIModule } from "../core/APIModule";
 import { AuthenticationService } from "./AuthenticationService";
 import { TypedRequestBody } from "../express/Express";
 import { validateBody } from "@/middleware/validate";
+import { typedHandler } from "@/utils/typedHandler";
 import {
   RegisterBody,
   registerSchema,
@@ -59,19 +60,24 @@ export class AuthenticationAPI extends APIModule {
   protected initializeRoutes(): void {
     // only the authentication routes read cookies (the refresh token), no secret: the token itself is random
     this.router.use(cookieParser());
-    this.router.post("/register", createRegisterRateLimiter(), validateBody(registerSchema), this.register.bind(this));
+    this.router.post(
+      "/register",
+      createRegisterRateLimiter(),
+      validateBody(registerSchema),
+      typedHandler(this.register.bind(this)),
+    );
     // the limit per account comes after the validation, because it counts by the normalized e-mail
     this.router.post(
       "/login",
       createLoginRateLimiter(),
       validateBody(loginSchema),
       createLoginAccountRateLimiter(),
-      this.login.bind(this),
+      typedHandler(this.login.bind(this)),
     );
-    this.router.post("/refresh", createTokenRateLimiter(), validateRefreshBody, this.refresh.bind(this));
+    this.router.post("/refresh", createTokenRateLimiter(), validateRefreshBody, typedHandler(this.refresh.bind(this)));
     // logout needs no access token: the refresh token itself proves that the client may revoke it,
     // so a client with an expired access token can still end its session on the server
-    this.router.post("/logout", createTokenRateLimiter(), validateRefreshBody, this.logout.bind(this));
+    this.router.post("/logout", createTokenRateLimiter(), validateRefreshBody, typedHandler(this.logout.bind(this)));
   }
 
   private async checkMe(req: TypedRequestBody<{ user: object }>, res: Response) {
