@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { db, type DbTransaction } from "@/db";
 import { and, asc, count, eq, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { BaseModule } from "@modules/core/BaseModule";
 import { hasPermission } from "@/modules/authorization/permissions";
@@ -9,7 +9,6 @@ import { HttpError } from "@/utils/HttpError";
 import { todoListMembers, todoLists, type ListRole, type TodoList } from "./schema/todo-list.schema";
 
 /** a running transaction of the database */
-export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** a list as the client gets it: with the role of the asking user and some numbers */
 export type TodoListSummary = TodoList & {
@@ -145,15 +144,15 @@ export class TodoListService extends BaseModule {
    * in the list (owner or member): a former member would get back the todo with a discussion that went on without
    * them, and would moderate it. Those todos are deleted, like the ones whose creator was deleted (they would belong
    * to nobody). Their comments go with them. Members and invitations go with the list.
-   * @param tx the running transaction (e.g. the deletion of the owner), otherwise an own one is used
    * @param expectedOwnerId the owner the role check of the request saw; checked again under the lock of the list
+   * @param tx the running transaction (e.g. the deletion of the owner), otherwise an own one is used
    * @returns undefined when the list does not exist
    * @throws HttpError 409 when the list was handed over meanwhile
    */
-  async deleteList(listId: string, tx?: DbTransaction, expectedOwnerId?: string): Promise<TodoList | undefined> {
+  async deleteList(listId: string, expectedOwnerId?: string, tx?: DbTransaction): Promise<TodoList | undefined> {
     // an own transaction is retried after a deadlock; a given one belongs to the caller, who decides on retrying
     if (!tx) {
-      return withRetryOnDeadlock(() => db.transaction((ownTx) => this.deleteList(listId, ownTx, expectedOwnerId)));
+      return withRetryOnDeadlock(() => db.transaction((ownTx) => this.deleteList(listId, expectedOwnerId, ownTx)));
     }
 
     // lock order of the spec (7.1): the list row first, then its todos ordered by id. A todo moved or added into the

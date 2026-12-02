@@ -12,6 +12,7 @@ import { createAuthHeader, generateTodo, generateTodoComment, generateUser, NON_
 import { getTestServer } from "@tests/integration.setup";
 import { TodoCommentService } from "@modules/todos/TodoCommentService";
 import { resolveModule } from "@modules/core/resolveModule";
+import { logger } from "@/utils/logger";
 
 interface FakeStream extends CommentStream {
   sent: { event: string; data: unknown }[];
@@ -199,7 +200,7 @@ describe("Live events for comment changes", () => {
       const countSpy = vi
         .spyOn(resolveModule(TodoCommentService) as unknown as { countRepliesOf(id: string): Promise<number> }, "countRepliesOf")
         .mockRejectedValue(new Error("db gone"));
-      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const errorSpy = vi.spyOn(logger, "error").mockImplementation(() => {});
       return { countSpy, errorSpy };
     };
 

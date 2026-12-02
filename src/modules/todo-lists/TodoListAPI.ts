@@ -167,7 +167,7 @@ export class TodoListAPI extends APIModule {
 
   private async deleteList(req: Request, res: Response) {
     const { listId, ownerId } = req.todoList!;
-    const list = await this.todoListService.deleteList(listId, undefined, ownerId);
+    const list = await this.todoListService.deleteList(listId, ownerId);
     // deleted by someone else after requireListRole found it
     if (!list) throw HttpError.notFound();
     res.json(list);

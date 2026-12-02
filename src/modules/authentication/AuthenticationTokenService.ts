@@ -6,12 +6,10 @@ import env from "../../../env";
 import UserService from "../users/UserService";
 import { buildJwtClaims, type Permission } from "../authorization/permissions";
 import AuthorizationService from "../authorization/AuthorizationService";
-import { db } from "@/db";
+import { db, type DbExecutor, type DbTransaction } from "@/db";
 import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { refreshTokens, type RefreshTokenRecord } from "./schema/authentication.schema";
 
-type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type Executor = typeof db | DbTransaction;
 
 /** why a refresh token cannot be rotated; the revocation that goes with it is already done in the transaction */
 interface RotationRejection {
@@ -100,7 +98,7 @@ export class AuthenticationTokenService extends BaseModule {
   }
 
   /** Ends a login: removes every token of the family, the used ones included. */
-  private async revokeFamily(familyId: string, executor: Executor = db): Promise<void> {
+  private async revokeFamily(familyId: string, executor: DbExecutor = db): Promise<void> {
     await executor.delete(refreshTokens).where(eq(refreshTokens.familyId, familyId));
   }
 

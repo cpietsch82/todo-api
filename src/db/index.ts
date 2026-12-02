@@ -11,6 +11,11 @@ const connectionString = env.DATABASE_URL;
 const client = postgres(connectionString);
 export const db = drizzle(client, { schema });
 
+/** a running transaction, as db.transaction passes it to its callback */
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+/** the database or a running transaction: for reads and writes that may take part in the transaction of the caller */
+export type DbExecutor = typeof db | DbTransaction;
+
 // For Migrations
 export const migrationClient = postgres(connectionString, { max: 1 });
 

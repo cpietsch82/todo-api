@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { db, type DbExecutor } from "@/db";
 import { BaseModule } from "@modules/core/BaseModule";
 import { permissions, rolePermissions, roles, userRoles } from "@/modules/authorization/schema/authorization.schema";
 import { users } from "@/modules/users/schema/user.schema";
@@ -13,8 +13,6 @@ import {
 
 const DEFAULT_ROLE_NAME: RoleName = "user";
 
-/** the database or a running transaction of it, both can run these queries */
-type Executor = Pick<typeof db, "select" | "insert">;
 
 /** A role of the database with the permissions it grants. */
 export interface RoleDefinition {
@@ -39,7 +37,7 @@ export class AuthorizationService extends BaseModule {
   /**
    * @param executor the running transaction, so the role is assigned together with other changes (e.g. the registration)
    */
-  async assignRoleToUser(userId: string, roleName: RoleName, executor: Executor = db): Promise<void> {
+  async assignRoleToUser(userId: string, roleName: RoleName, executor: DbExecutor = db): Promise<void> {
     const [role] = await executor.select({ roleId: roles.roleId }).from(roles).where(eq(roles.name, roleName)).limit(1);
     if (!role) throw new Error(`ROLE_NOT_FOUND:${roleName}`);
 
@@ -79,7 +77,7 @@ export class AuthorizationService extends BaseModule {
    * a role gets empty lists.
    * @param executor the database or a running transaction
    */
-  async readAuthorizations(userIds: readonly string[], executor: Executor = db): Promise<Map<string, AuthorizationClaims>> {
+  async readAuthorizations(userIds: readonly string[], executor: DbExecutor = db): Promise<Map<string, AuthorizationClaims>> {
     const result = new Map<string, AuthorizationClaims>(userIds.map((userId) => [userId, { roles: [], permissions: [] }]));
     if (userIds.length === 0) return result;
 

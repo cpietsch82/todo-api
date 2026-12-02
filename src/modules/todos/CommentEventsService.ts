@@ -72,7 +72,7 @@ export class CommentEventsService extends BaseModule {
 
   startHeartbeat(intervalMs = COMMENT_EVENTS_HEARTBEAT_MS): () => void {
     const timer = setInterval(() => {
-      this.heartbeat().catch((error) => console.error("comment events heartbeat failed", error));
+      this.heartbeat().catch((error) => this.logger.error({ err: error }, "comment events: heartbeat failed"));
     }, intervalMs);
     timer.unref();
     return () => clearInterval(timer);
@@ -107,7 +107,7 @@ export class CommentEventsService extends BaseModule {
       todo = await this.todoService.getTodoById(todoId);
     } catch (error) {
       // transient: keep the streams, the next heartbeat tries again
-      console.error("comment events: loading the todo failed", error);
+      this.logger.error({ err: error, todoId }, "comment events: loading the todo failed");
       return;
     }
     for (const subscription of targets) {
@@ -124,7 +124,7 @@ export class CommentEventsService extends BaseModule {
         // the access check is async: the connection may have been closed meanwhile
         if (this.subscriptions.includes(subscription)) action(subscription.stream);
       } catch (error) {
-        console.error("comment events: delivering to a stream failed", error);
+        this.logger.error({ err: error, todoId }, "comment events: delivering to a stream failed");
         this.drop(subscription);
       }
     }

@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { db, type DbExecutor, type DbTransaction } from "@/db";
 import { BaseModule } from "../core/BaseModule";
 import { NewTodoComment, TodoComment, todoCommentMentions, todoComments, UpdateTodoComment } from "./schema/todo.comment.schema";
 import { type Todo, todos } from "./schema/todo.schema";
@@ -7,15 +7,12 @@ import { users } from "@/modules/users/schema/user.schema";
 import { type CommentCursor, encodeCommentCursor } from "./commentCursor";
 import { hasPermission } from "@/modules/authorization/permissions";
 import type { AccessingUser } from "./TodoService";
-import { TodoListService, type DbTransaction } from "@/modules/todo-lists/TodoListService";
+import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { getPgConstraintName, isForeignKeyViolation, withRetryOnDeadlock } from "@/utils/dbErrors";
 import { HttpError } from "@/utils/HttpError";
 import { todoListMembers, todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
 import { extractMentionIds } from "./commentMentions";
 import { CommentEventsService, type CommentEvent } from "./CommentEventsService";
-
-/** reads run on the pool or inside a transaction */
-type DbExecutor = typeof db | DbTransaction;
 
 /** the parent of a reply does not exist, belongs to another todo or is deleted */
 export class InvalidParentCommentError extends HttpError {
@@ -523,7 +520,7 @@ export class TodoCommentService extends BaseModule {
       if (!this.commentEventsService.hasStreams(todoId)) return;
       await this.commentEventsService.publish(todoId, await build());
     } catch (error) {
-      console.error("comment events: announcing a change failed", error);
+      this.logger.error({ err: error, todoId }, "comment events: announcing a change failed");
     }
   }
 

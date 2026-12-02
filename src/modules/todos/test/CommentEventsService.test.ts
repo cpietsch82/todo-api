@@ -7,6 +7,7 @@ import { todos } from "@modules/todos/schema/todo.schema";
 import { CommentEventsService, type CommentEvent, type CommentStream } from "@modules/todos/CommentEventsService";
 import { generateTodo, generateUser } from "@tests/test.helpers";
 import { resolveModule } from "@modules/core/resolveModule";
+import { logger } from "@/utils/logger";
 
 interface FakeStream extends CommentStream {
   sent: { event: string; data: unknown }[];
@@ -176,7 +177,7 @@ describe("CommentEventsService", () => {
   });
 
   it("should keep serving the others when sending to one stream throws", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
     const broken = fakeStream(owner, { throwOnSend: true });
     const healthy = fakeStream(owner);
     service.subscribe(todo.todoId, broken);
@@ -216,7 +217,7 @@ describe("CommentEventsService", () => {
   it("should not reject and keep the streams open when loading the todo fails", async () => {
     const stream = fakeStream(owner);
     service.subscribe(todo.todoId, stream);
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
     const load = vi.spyOn(service["todoService"], "getTodoById").mockRejectedValueOnce(new Error("db down"));
 
     await expect(service.publish(todo.todoId, event)).resolves.toBeUndefined();
@@ -224,7 +225,10 @@ describe("CommentEventsService", () => {
     expect(stream.sent).toEqual([]);
     expect(stream.closed).toBe(false);
     expect(service.countStreams()).toBe(1);
-    expect(error).toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.any(Error), todoId: todo.todoId }),
+      "comment events: loading the todo failed",
+    );
     load.mockRestore();
     error.mockRestore();
   });

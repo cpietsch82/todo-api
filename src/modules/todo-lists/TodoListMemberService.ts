@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { db, type DbTransaction } from "@/db";
 import { and, asc, count, eq, inArray, ne, or } from "drizzle-orm";
 import { BaseModule } from "@modules/core/BaseModule";
 import { users } from "@/modules/users/schema/user.schema";
@@ -7,7 +7,6 @@ import { withRetryOnDeadlock } from "@/utils/dbErrors";
 import { lockList, lockUsers } from "./locks";
 import { MAX_LISTS_PER_USER } from "./limits";
 import { todoListMembers, todoLists, type ListRole, type MemberRole, type TodoList } from "./schema/todo-list.schema";
-import type { DbTransaction } from "./TodoListService";
 
 /** a user of a list as the other users of the list see it: no e-mail, no names */
 export interface ListMember {
