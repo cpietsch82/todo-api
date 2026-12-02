@@ -266,6 +266,13 @@ describe("AdminAPI", () => {
         .set(await loginAs(testUser, ["user", "deployer"]));
 
       expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({ message: "Query validation error", errors: [{ path: "limit" }] });
+    });
+
+    it("should validate the limit before the permission", async () => {
+      const response = await request(server).get("/api/admin/deployments?limit=abc").set(await loginAs(testUser, ["admin"]));
+
+      expect(response.status).toBe(400);
     });
 
     it("should reject an admin without the role deployer", async () => {
@@ -497,6 +504,24 @@ describe("AdminAPI", () => {
         ["a tail that is no number", "/api/admin/containers/postgres/logs?tail=all"],
       ])("should answer 400 for %s", async (_name, url) => {
         const response = await request(server).get(url).set(await loginAs(testUser, ["user", "deployer"]));
+
+        expect(response.status).toBe(400);
+      });
+
+      it("should name the tail in the answer and not ask the updater for an invalid one", async () => {
+        const response = await request(server)
+          .get("/api/admin/containers/postgres/logs?tail=all")
+          .set(await loginAs(testUser, ["user", "deployer"]));
+
+        expect(response.status).toBe(400);
+        expect(response.body).toMatchObject({ message: "Query validation error", errors: [{ path: "tail" }] });
+        expect(await db.select().from(containerLogRequests)).toHaveLength(0);
+      });
+
+      it("should validate the tail before the permission", async () => {
+        await authorizationService.assignRoleToUser(testUser.userId, "observer");
+
+        const response = await request(server).get("/api/admin/containers/postgres/logs?tail=0").set(await createAuthHeader(testUser));
 
         expect(response.status).toBe(400);
       });

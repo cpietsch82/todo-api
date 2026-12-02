@@ -5,7 +5,7 @@ import { DeploymentService } from "./DeploymentService";
 import { VersionService } from "../express/VersionService";
 import { requireAnyFreshPermission, requireFreshPermissions } from "@/middleware/permissions";
 import { createDockerOperationRateLimiter } from "@/middleware/rateLimit";
-import { validateBody, validateParams } from "@/middleware/validate";
+import { validateBody, validateParams, validateQuery } from "@/middleware/validate";
 import { DOCKER_PERMISSIONS, type DockerPermission } from "@/modules/authorization/permissions";
 import { typedHandler } from "@/utils/typedHandler";
 import { TypedRequest, TypedRequestBody, TypedRequestParams } from "../express/Express";
@@ -14,6 +14,7 @@ import {
   adminUserByIdSchema,
   UserRolesBody,
   userRolesSchema,
+  type ContainerLogsQuery,
   containerLogsQuerySchema,
   ContainerServiceParams,
   containerServiceSchema,
@@ -21,6 +22,7 @@ import {
   deploymentByIdSchema,
   DeploymentTagBody,
   deploymentTagSchema,
+  type ListDeploymentsQuery,
   listDeploymentsQuerySchema,
 } from "./schema/admin.schema";
 import { ContainerService } from "./ContainerService";
@@ -89,7 +91,12 @@ export class AdminAPI extends APIModule {
 
     // ---- reading -------------------------------------------------------------
     this.router.get("/version", requireFreshPermissions("admin:docker:status"), this.getVersion.bind(this));
-    this.router.get("/deployments", requireFreshPermissions("admin:docker:status"), this.listDeployments.bind(this));
+    this.router.get(
+      "/deployments",
+      validateQuery(listDeploymentsQuerySchema),
+      requireFreshPermissions("admin:docker:status"),
+      this.listDeployments.bind(this),
+    );
     this.router.get(
       "/deployments/:deploymentId",
       validateParams(deploymentByIdSchema),
@@ -102,6 +109,7 @@ export class AdminAPI extends APIModule {
     this.router.get(
       "/containers/:service/logs",
       validateParams(containerServiceSchema),
+      validateQuery(containerLogsQuerySchema),
       requireFreshPermissions("admin:docker:logs"),
       typedHandler(this.getContainerLogs.bind(this)),
     );
@@ -155,11 +163,10 @@ export class AdminAPI extends APIModule {
     res.json(this.versionService.getVersionInfo());
   }
 
-  private async listDeployments(req: Request, res: Response) {
-    const query = listDeploymentsQuerySchema.safeParse(req.query);
-    if (!query.success) return res.respondInvalidParameter("limit", "must be a number between 1 and 100");
+  private async listDeployments(_req: Request, res: Response) {
+    const { limit } = res.locals.query as ListDeploymentsQuery;
 
-    const deployments = await this.deploymentService.listDeployments(query.data.limit);
+    const deployments = await this.deploymentService.listDeployments(limit);
     res.json(deployments.map((deployment) => toResponse(deployment, { withOutput: false })));
   }
 
@@ -198,9 +205,7 @@ export class AdminAPI extends APIModule {
    * 504 when the updater did not answer in time.
    */
   private async getContainerLogs(req: TypedRequestParams<ContainerServiceParams>, res: Response) {
-    const query = containerLogsQuerySchema.safeParse(req.query);
-    if (!query.success) return res.respondInvalidParameter("tail", "must be a number between 1 and 1000");
-
+    const { tail } = res.locals.query as ContainerLogsQuery;
     const { service } = req.params;
     const { stale } = await this.containerService.getStatus();
     if (stale) return res.respondServiceUnavailable("The updater does not report the containers, is it running?");
@@ -210,7 +215,7 @@ export class AdminAPI extends APIModule {
 
     const request = await this.containerService.requestLogs({
       service,
-      tail: query.data.tail,
+      tail,
       requestedBy: req.user!.id,
     });
     try {
@@ -218,7 +223,7 @@ export class AdminAPI extends APIModule {
       if (!answer) return res.respondError("The updater did not answer in time", 504, true);
       if (answer.status === "failed") return res.respondError(answer.error ?? "Reading the logs failed", 502, true);
 
-      res.json({ service, tail: query.data.tail, logs: answer.output ?? "", readAt: answer.finishedAt });
+      res.json({ service, tail, logs: answer.output ?? "", readAt: answer.finishedAt });
     } finally {
       // the logs are only shown once and not kept in the database
       await this.containerService.deleteLogRequest(request.logRequestId);

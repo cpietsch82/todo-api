@@ -44,3 +44,5 @@ export type AdminUserByIdParams = z.infer<typeof adminUserByIdSchema>;
 export type UserRolesBody = z.infer<typeof userRolesSchema>;
 export type ContainerServiceParams = z.infer<typeof containerServiceSchema>;
 export type DeploymentByIdParams = z.infer<typeof deploymentByIdSchema>;
+export type ListDeploymentsQuery = z.infer<typeof listDeploymentsQuerySchema>;
+export type ContainerLogsQuery = z.infer<typeof containerLogsQuerySchema>;
