@@ -14,7 +14,7 @@ import {
   RefreshBody,
   cookieModeRefreshSchema,
 } from "./schema/authentication.schema";
-import AuthenticationTokenService, { TokenPair } from "./AuthenticationTokenService";
+import { TokenPair } from "./AuthenticationTokenService";
 import {
   clearRefreshTokenCookie,
   readRefreshTokenCookie,
@@ -48,13 +48,11 @@ function incomingRefreshToken(req: TypedRequestBody<RefreshBody>): string | unde
 
 export class AuthenticationAPI extends APIModule {
   private readonly authenticationService: AuthenticationService;
-  private readonly authenticationTokenService: AuthenticationTokenService;
 
   constructor() {
     super("authentication.api", "API Module for user authentication operations", "/auth", true);
 
     this.authenticationService = this.dependsOn(AuthenticationService);
-    this.authenticationTokenService = this.dependsOn(AuthenticationTokenService);
   }
 
   protected initializeRoutes(): void {
@@ -118,7 +116,7 @@ export class AuthenticationAPI extends APIModule {
 
     const tokenPair = await this.authenticationService.login(email, password);
 
-    this.sendTokens(req, res, 201, tokenPair);
+    this.sendTokens(req, res, 200, tokenPair);
   }
 
   /**

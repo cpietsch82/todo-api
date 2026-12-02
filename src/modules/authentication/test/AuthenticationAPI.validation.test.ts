@@ -100,7 +100,7 @@ describe("Validation of the registration", () => {
 
       const response = await request(server).post("/api/auth/login").send({ email: "long@example.com", password: longPassword });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
     });
   });
 

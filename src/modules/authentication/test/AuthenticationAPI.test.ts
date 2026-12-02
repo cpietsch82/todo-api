@@ -165,7 +165,7 @@ describe("AuthAPI", () => {
         .set("Content-Type", "application/json")
         .send({ email: VALID_REGISTER_PAYLOAD.email, password: VALID_REGISTER_PAYLOAD.password });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect(response.body).toMatchObject({
         accessToken: expect.any(String),
         refreshToken: expect.any(String),

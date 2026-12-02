@@ -86,7 +86,7 @@ export class TodoCommentAPI extends APIModule {
 
   private async getAllTodoComments(req: Request, res: Response) {
     const todoComments = await this.todoCommentService.getAllTodoCommentsForUser(req.user!.id);
-    res.status(200).json(todoComments);
+    res.json(todoComments);
   }
 
   private async getTodoCommentById(req: TypedRequestParams<TodoCommentByIdParams>, res: Response) {
@@ -94,12 +94,12 @@ export class TodoCommentAPI extends APIModule {
     const todoComment = await this.todoCommentService.getTodoCommentById(commentId);
     // a removed comment is only a placeholder in its discussion, alone it is gone (its row still names the author)
     if (!todoComment || todoComment.deletedAt) throw HttpError.notFound();
-    res.status(200).json(todoComment);
+    res.json(todoComment);
   }
 
   private async getReplies(req: TypedRequestParams<TodoCommentByIdParams>, res: Response) {
     const page = await this.todoCommentService.getRepliesPage(req.params.commentId, res.locals.query as CommentPageQuery);
-    res.status(200).json(page);
+    res.json(page);
   }
 
   private async createTodoComment(req: TypedRequestBody<CreateTodoCommentBody>, res: Response) {
@@ -126,7 +126,7 @@ export class TodoCommentAPI extends APIModule {
     const updatedTodoComment = await this.todoCommentService.updateTodoComment(commentId, updates);
     // deleted (or turned into a placeholder) after the access check
     if (!updatedTodoComment) throw HttpError.notFound();
-    res.status(200).json(updatedTodoComment);
+    res.json(updatedTodoComment);
   }
 
   private async deleteTodoComment(req: TypedRequestParams<TodoCommentByIdParams>, res: Response) {
@@ -138,7 +138,7 @@ export class TodoCommentAPI extends APIModule {
       scope === "branch"
         ? await this.todoCommentService.removeBranch(commentId)
         : await this.todoCommentService.removeComment(commentId);
-    res.status(200).json(removal);
+    res.json(removal);
   }
 }
 

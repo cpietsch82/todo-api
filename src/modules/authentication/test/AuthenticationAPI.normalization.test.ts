@@ -80,7 +80,7 @@ describe("Normalization of e-mail and username", () => {
         .post("/api/auth/login")
         .send({ email: "  MAX.mustermann@example.com ", password: PAYLOAD.password });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect(response.body.accessToken).toEqual(expect.any(String));
     });
 

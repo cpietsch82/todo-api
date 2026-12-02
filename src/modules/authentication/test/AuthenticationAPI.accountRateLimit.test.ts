@@ -51,7 +51,7 @@ describe("AuthAPI failed logins per account", () => {
   it("should not block other accounts", async () => {
     const other = await login(server, "bob@example.com", PASSWORD);
 
-    expect(other.status).toBe(201);
+    expect(other.status).toBe(200);
   });
 
   it("should give unknown e-mails the same limit, so the block does not reveal which accounts exist", async () => {

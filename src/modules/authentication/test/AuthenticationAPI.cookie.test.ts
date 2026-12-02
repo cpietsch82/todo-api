@@ -77,7 +77,7 @@ describe("AuthAPI refresh token cookie", () => {
 
       const response = await login(COOKIE_MODE);
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect(response.body.accessToken).toEqual(expect.any(String));
       expect(response.body.refreshToken).toBeUndefined();
       const token = expectRefreshCookie(response);

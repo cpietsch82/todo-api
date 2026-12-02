@@ -49,7 +49,7 @@ describe("AuthAPI rate limits", () => {
     // successful logins do not count
     for (let i = 0; i < 4; i++) {
       const ok = await request(server).post("/api/auth/login").send({ email: PAYLOAD.email, password: PAYLOAD.password });
-      expect(ok.status).toBe(201);
+      expect(ok.status).toBe(200);
     }
 
     for (let i = 0; i < 3; i++) {
