@@ -46,9 +46,9 @@ export class TodoCommentAPI extends APIModule {
     this.router.get(
       "/:commentId/replies",
       validateParams(todoCommentByIdSchema),
+      validateQuery(commentPageQuerySchema),
       requirePermissions("todo-comments:read"),
       requireTodoCommentReadAccess(),
-      validateQuery(commentPageQuerySchema),
       typedHandler(this.getReplies.bind(this)),
     );
     this.router.get(
@@ -79,9 +79,9 @@ export class TodoCommentAPI extends APIModule {
     this.router.delete(
       "/:commentId",
       validateParams(todoCommentByIdSchema),
-      requirePermissions("todo-comments:delete"),
-      // before the access check, which depends on the scope
+      // the access check depends on the scope
       validateQuery(deleteCommentQuerySchema),
+      requirePermissions("todo-comments:delete"),
       // the author or the moderator of the discussion, a whole thread only the moderator
       requireTodoCommentDeleteAccess(),
       typedHandler(this.deleteTodoComment.bind(this)),

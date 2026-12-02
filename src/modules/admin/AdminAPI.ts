@@ -81,8 +81,8 @@ export class AdminAPI extends APIModule {
     this.router.get("/roles", requireFreshPermissions("admin:all"), this.listRoles.bind(this));
     this.router.put(
       "/users/:userId/roles",
-      requireFreshPermissions("admin:all"),
       validateParams(adminUserByIdSchema),
+      requireFreshPermissions("admin:all"),
       validateBody(userRolesSchema),
       typedHandler(this.setUserRoles.bind(this)),
     );
@@ -92,8 +92,8 @@ export class AdminAPI extends APIModule {
     this.router.get("/deployments", requireFreshPermissions("admin:docker:status"), this.listDeployments.bind(this));
     this.router.get(
       "/deployments/:deploymentId",
-      requireFreshPermissions("admin:docker:status"),
       validateParams(deploymentByIdSchema),
+      requireFreshPermissions("admin:docker:status"),
       typedHandler(this.getDeployment.bind(this)),
     );
 
@@ -101,8 +101,8 @@ export class AdminAPI extends APIModule {
     this.router.get("/containers", requireFreshPermissions("admin:docker:status"), this.getContainers.bind(this));
     this.router.get(
       "/containers/:service/logs",
-      requireFreshPermissions("admin:docker:logs"),
       validateParams(containerServiceSchema),
+      requireFreshPermissions("admin:docker:logs"),
       typedHandler(this.getContainerLogs.bind(this)),
     );
 

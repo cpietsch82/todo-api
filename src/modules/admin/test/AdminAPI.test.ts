@@ -310,8 +310,18 @@ describe("AdminAPI", () => {
       expect(response.status).toBe(400);
     });
 
-    it("should check the permission before the id, so nothing is told to others", async () => {
-      const response = await request(server).get("/api/admin/deployments/not-a-uuid").set(await loginAs(testUser, ["admin"]));
+    it("should validate the id before the permission, but tell an admin without the permission nothing about operations", async () => {
+      const headers = await loginAs(testUser, ["admin"]);
+
+      const malformed = await request(server).get("/api/admin/deployments/not-a-uuid").set(headers);
+      const unknown = await request(server).get(`/api/admin/deployments/${NON_EXISTENT_UUID}`).set(headers);
+
+      expect(malformed.status).toBe(400);
+      expect(unknown.status).toBe(403);
+    });
+
+    it("should refuse users outside the admin area before validating anything", async () => {
+      const response = await request(server).get("/api/admin/deployments/not-a-uuid").set(await loginAs(testUser, ["user"]));
 
       expect(response.status).toBe(403);
     });
