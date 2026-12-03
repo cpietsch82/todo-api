@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { APIModule } from "@/modules/core/APIModule";
 import { AdminService } from "./AdminService";
 import { DeploymentService } from "./DeploymentService";
-import { VersionService } from "@/modules/express/VersionService";
+import { APIVersionService } from "@/modules/express/APIVersionService";
 import { requireAnyFreshPermission, requireFreshPermissions } from "@/middleware/permissions";
 import { createDockerOperationRateLimiter } from "@/middleware/rateLimit";
 import { validateBody, validateParams, validateQuery } from "@/middleware/validate";
@@ -61,7 +61,7 @@ export class AdminAPI extends APIModule {
   private readonly adminService: AdminService;
   private readonly deploymentService: DeploymentService;
   private readonly containerService: ContainerService;
-  private readonly versionService: VersionService;
+  private readonly apiVersionService: APIVersionService;
 
   constructor() {
     super("admin.api", "API Module for administrative tasks", "/admin");
@@ -69,7 +69,7 @@ export class AdminAPI extends APIModule {
     this.adminService = this.dependsOn(AdminService);
     this.deploymentService = this.dependsOn(DeploymentService);
     this.containerService = this.dependsOn(ContainerService);
-    this.versionService = this.dependsOn(VersionService);
+    this.apiVersionService = this.dependsOn(APIVersionService);
   }
 
   protected initializeRoutes(): void {
@@ -161,7 +161,7 @@ export class AdminAPI extends APIModule {
    * Version of the running api. The version the updater has deployed comes with the deployments.
    */
   private async getVersion(_req: Request, res: Response) {
-    res.json(this.versionService.getVersionInfo());
+    res.json(this.apiVersionService.getVersionInfo());
   }
 
   private async listDeployments(_req: Request, res: Response) {

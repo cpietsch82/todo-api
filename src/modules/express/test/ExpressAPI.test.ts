@@ -4,7 +4,7 @@ import request from "supertest";
 import type { Server } from "node:http";
 import type { Request, Response } from "express";
 import { ExpressAPI, parseAllowedOrigins } from "@/modules/express/Express";
-import { VersionService } from "@/modules/express/VersionService";
+import { APIVersionService } from "@/modules/express/APIVersionService";
 import { db } from "@/db";
 import { logger } from "@/utils/logger";
 import { HttpError } from "@/utils/HttpError";
@@ -236,10 +236,10 @@ describe("ExpressAPI", () => {
       expect(response.body.commit).toBeDefined();
     });
 
-    it("should match the output of the VersionService", async () => {
+    it("should match the output of the APIVersionService", async () => {
       const response = await request(server).get("/api/version");
 
-      expect(response.body).toEqual(resolveModule(VersionService).getVersionInfo());
+      expect(response.body).toEqual(resolveModule(APIVersionService).getVersionInfo());
     });
 
     it("should use the commit from the environment when available", async () => {

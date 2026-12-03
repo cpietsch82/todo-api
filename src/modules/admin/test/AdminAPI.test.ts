@@ -12,7 +12,7 @@ import { db } from "@/db";
 import { AdminAPI } from "@/modules/admin/AdminAPI";
 import DeploymentService from "@/modules/admin/DeploymentService";
 import { deployments } from "@/modules/admin/schema/deployment.schema";
-import { VersionService } from "@/modules/express/VersionService";
+import { APIVersionService } from "@/modules/express/APIVersionService";
 import AuthorizationService from "@/modules/authorization/AuthorizationService";
 import { permissions, rolePermissions, roles, userRoles } from "@/modules/authorization/schema/authorization.schema";
 import { createAuthHeader, generateUser, NON_EXISTENT_UUID, UUID_REGEX } from "@tests/test.helpers";
@@ -96,7 +96,7 @@ describe("AdminAPI", () => {
       const response = await request(server).get("/api/admin/version").set(await loginAs(testUser, ["user", "deployer"]));
 
       expect(response.status).toBe(200);
-      expect(response.body).toEqual(resolveModule(VersionService).getVersionInfo());
+      expect(response.body).toEqual(resolveModule(APIVersionService).getVersionInfo());
     });
 
     it("should reject an admin without the role deployer", async () => {

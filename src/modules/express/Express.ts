@@ -15,7 +15,7 @@ import AuthenticationTokenService from "@/modules/authentication/AuthenticationT
 import { requireAuthentication } from "@/middleware/permissions";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { VersionService } from "./VersionService";
+import { APIVersionService } from "./APIVersionService";
 import { INSUFFICIENT_PERMISSIONS_MESSAGE } from "@/utils/HttpError";
 import { errorResponseBody } from "@/utils/errorResponse";
 
@@ -106,7 +106,7 @@ export class ExpressAPI extends BaseModule {
   private readonly preAuthRouter: Router;
   private server: http.Server | null = null;
   private readonly authenticationTokenService: AuthenticationTokenService;
-  private readonly versionService: VersionService;
+  private readonly apiVersionService: APIVersionService;
 
   static makeRequestLabel(req: Request) {
     return `${req.method ?? "request"} on ${req.originalUrl}`;
@@ -122,7 +122,7 @@ export class ExpressAPI extends BaseModule {
     this.preAuthRouter = express.Router();
 
     this.authenticationTokenService = this.dependsOn(AuthenticationTokenService);
-    this.versionService = this.dependsOn(VersionService);
+    this.apiVersionService = this.dependsOn(APIVersionService);
 
     this.setupMiddleware();
   }
@@ -180,7 +180,7 @@ export class ExpressAPI extends BaseModule {
 
     // api version check
     this.preAuthRouter.get("/version", async (_req: Request, res: Response) => {
-      const versionInfo = this.versionService.getVersionInfo();
+      const versionInfo = this.apiVersionService.getVersionInfo();
 
       res.json(versionInfo);
     });
