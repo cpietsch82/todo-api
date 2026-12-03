@@ -99,7 +99,7 @@ export type TypedRequest<TParams = any, TBody = any, TQuery = any> = Omit<Reques
   query: TQuery;
 };
 
-export class ExpressAPI extends BaseModule {
+export class ExpressService extends BaseModule {
   private readonly app: Express;
 
   private readonly router: Router;
@@ -113,7 +113,7 @@ export class ExpressAPI extends BaseModule {
   }
 
   constructor() {
-    super("express.api", "Module for Express API Configuration");
+    super("express.service", "Service for the express configuration and the http server of the API");
 
     this.app = express();
     this.app.use(this.addResponseHandler.bind(this));
@@ -373,4 +373,4 @@ export class ExpressAPI extends BaseModule {
   }
 }
 
-export default ExpressAPI;
+export default ExpressService;

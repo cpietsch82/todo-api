@@ -53,7 +53,7 @@ function resolveError(error: ErrorWithStatus): ResolvedError {
 }
 
 /**
- * Sends the response via the response helpers of the ExpressAPI, so the response format is defined in one place.
+ * Sends the response via the response helpers of the ExpressService, so the response format is defined in one place.
  */
 function respond(res: Response, status: number, message: string) {
   switch (status) {

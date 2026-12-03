@@ -13,7 +13,7 @@ import {
   updateTodoCommentSchema,
 } from "./schema/todo.comment.schema";
 import { typedHandler } from "@/utils/typedHandler";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/Express";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/ExpressService";
 import type { Request, Response } from "express";
 import { TodoCommentService } from "./TodoCommentService";
 import { HttpError } from "@/utils/HttpError";

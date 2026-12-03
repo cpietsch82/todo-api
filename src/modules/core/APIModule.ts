@@ -1,17 +1,17 @@
 import { BaseModule } from "./BaseModule";
-import { ExpressAPI, SubRouter } from "@/modules/express/Express";
+import { ExpressService, SubRouter } from "@/modules/express/ExpressService";
 
 export abstract class APIModule extends BaseModule {
   protected readonly router: SubRouter;
-  private readonly expressAPI: ExpressAPI;
+  private readonly expressService: ExpressService;
 
   constructor(moduleId: string, description: string, apiRoute: string, isPreAuthRoute: boolean = false) {
     if (!apiRoute.startsWith("/")) throw new Error("you most certainly don't want that.");
     if (!moduleId.endsWith(".api")) throw new Error("API Module IDs must end with .api");
     super(moduleId, description);
 
-    this.expressAPI = this.dependsOn(ExpressAPI);
-    this.router = isPreAuthRoute ? this.expressAPI.preAuthRoute(apiRoute) : this.expressAPI.route(apiRoute);
+    this.expressService = this.dependsOn(ExpressService);
+    this.router = isPreAuthRoute ? this.expressService.preAuthRoute(apiRoute) : this.expressService.route(apiRoute);
   }
 
   /**

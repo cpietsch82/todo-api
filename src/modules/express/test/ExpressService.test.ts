@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import request from "supertest";
 import type { Server } from "node:http";
 import type { Request, Response } from "express";
-import { ExpressAPI, parseAllowedOrigins } from "@/modules/express/Express";
+import { ExpressService, parseAllowedOrigins } from "@/modules/express/ExpressService";
 import { APIVersionService } from "@/modules/express/APIVersionService";
 import { db } from "@/db";
 import { logger } from "@/utils/logger";
@@ -14,13 +14,13 @@ import { createAuthHeader, generateUser, UUID_REGEX } from "@tests/test.helpers"
 import { getTestApp, getTestServer } from "@tests/integration.setup";
 import packageJson from "../../../../package.json";
 
-describe("ExpressAPI", () => {
+describe("ExpressService", () => {
   let server: Server;
-  let api: ExpressAPI;
+  let api: ExpressService;
 
   beforeAll(() => {
     server = getTestServer();
-    api = resolveModule(ExpressAPI);
+    api = resolveModule(ExpressService);
 
     // routes without authentication, used to check the predefined response helpers
     const open = api.preAuthRoute("/express-test");
@@ -144,11 +144,11 @@ describe("ExpressAPI", () => {
   // ---------------------------------------------------------------------------
   describe("module", () => {
     it("should always return the same singleton instance", () => {
-      expect(resolveModule(ExpressAPI)).toBe(api);
+      expect(resolveModule(ExpressService)).toBe(api);
     });
 
     it("should expose its module id and description", () => {
-      expect(api.getModuleId()).toBe("express.api");
+      expect(api.getModuleId()).toBe("express.service");
       expect(api.description).toBeTruthy();
     });
 
@@ -160,7 +160,7 @@ describe("ExpressAPI", () => {
     });
 
     it("should build a request label from method and url", () => {
-      const label = ExpressAPI.makeRequestLabel({ method: "GET", originalUrl: "/api/todos" } as Request);
+      const label = ExpressService.makeRequestLabel({ method: "GET", originalUrl: "/api/todos" } as Request);
 
       expect(label).toBe("GET on /api/todos");
     });

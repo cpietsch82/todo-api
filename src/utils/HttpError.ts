@@ -1,6 +1,6 @@
 /**
  * The only text a client gets for a 403 unless EXPOSE_ERROR_DETAILS is enabled, so a response does not reveal which
- * permission or rule denied the request (see respondAuthorizationInsufficient in the ExpressAPI).
+ * permission or rule denied the request (see respondAuthorizationInsufficient in the ExpressService).
  */
 export const INSUFFICIENT_PERMISSIONS_MESSAGE = "Insufficient Permissions!";
 

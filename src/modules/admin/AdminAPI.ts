@@ -9,7 +9,7 @@ import { validateBody, validateParams, validateQuery } from "@/middleware/valida
 import { DOCKER_PERMISSIONS, type DockerPermission } from "@/modules/authorization/permissions";
 import { typedHandler } from "@/utils/typedHandler";
 import { HttpError } from "@/utils/HttpError";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/Express";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/ExpressService";
 import {
   AdminUserByIdParams,
   adminUserByIdSchema,

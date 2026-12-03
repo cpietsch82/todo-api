@@ -19,7 +19,7 @@ describe("moduleLoader in the app", () => {
   it("should start the app through the loader before it takes the express module", () => {
     const index = readFileSync("src/index.ts", "utf8");
     const loader = index.indexOf("loadModules(findModuleFiles()");
-    const express = index.indexOf("resolveModule(ExpressAPI)");
+    const express = index.indexOf("resolveModule(ExpressService)");
     expect(loader).toBeGreaterThan(-1);
     expect(express).toBeGreaterThan(loader);
     expect(index).not.toMatch(/new \w+(API|Service)\(\)/);

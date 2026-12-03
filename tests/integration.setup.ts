@@ -3,7 +3,7 @@ import { resolveModule } from "@/modules/core/resolveModule";
 import { beforeAll, afterAll, afterEach } from "vitest";
 import { Express } from "express";
 import type { Server } from "node:http";
-import { ExpressAPI } from "@/modules/express/Express";
+import { ExpressService } from "@/modules/express/ExpressService";
 import { listenOnLoopback } from "./supertest.loopback";
 import { db } from "@/db";
 import { todos, todoLists, users, authentications, deployments, containerStatus, containerLogRequests } from "@/db/schema";
@@ -22,7 +22,7 @@ export async function setupIntegrationTests(): Promise<Express> {
   }
 
   console.log("Express + Services initialisieren")
-  const api = resolveModule(ExpressAPI);
+  const api = resolveModule(ExpressService);
   api.listen();
   app = api.getApp();
   testServer = await listenOnLoopback(app);
@@ -78,7 +78,7 @@ export async function teardownIntegrationTests() {
     testServer = null;
   }
   if (app) {
-    const api = resolveModule(ExpressAPI);
+    const api = resolveModule(ExpressService);
     await api.close();
   }
 }

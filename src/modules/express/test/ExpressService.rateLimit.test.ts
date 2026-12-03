@@ -5,7 +5,7 @@ import env from "../../../../env";
 import { getTestApp } from "@tests/integration.setup";
 import { listenOnLoopback } from "@tests/supertest.loopback";
 
-describe("ExpressAPI rate limit", () => {
+describe("ExpressService rate limit", () => {
   let server: http.Server;
 
   beforeAll(async () => {

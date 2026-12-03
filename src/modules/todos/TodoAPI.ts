@@ -19,7 +19,7 @@ import {
   requireTodoDeleteAccess,
   requireTodoEditAccess,
 } from "@/middleware/permissions";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/Express";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/ExpressService";
 import { typedHandler } from "@/utils/typedHandler";
 import { HttpError } from "@/utils/HttpError";
 import { TodoListService } from "@/modules/todo-lists/TodoListService";

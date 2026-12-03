@@ -13,7 +13,7 @@ export interface RateLimiterOptions {
 }
 
 /**
- * Creates a rate limiter which answers with the 429 response helper of the ExpressAPI.
+ * Creates a rate limiter which answers with the 429 response helper of the ExpressService.
  * The counters are held in memory, so they are valid per instance and reset on restart.
  */
 export function createRateLimiter({

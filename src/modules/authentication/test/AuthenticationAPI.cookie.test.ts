@@ -9,7 +9,7 @@ import env from "../../../../env";
 import { AuthenticationAPI } from "@/modules/authentication/AuthenticationAPI";
 import { refreshTokens } from "@/modules/authentication/schema/authentication.schema";
 import { REFRESH_TOKEN_REUSE_GRACE_MS } from "@/modules/authentication/AuthenticationTokenService";
-import { configureTrustProxy } from "@/modules/express/Express";
+import { configureTrustProxy } from "@/modules/express/ExpressService";
 import { getTestApp, getTestServer } from "@tests/integration.setup";
 
 const COOKIE_MODE = { "X-Auth-Transport": "cookie" };
