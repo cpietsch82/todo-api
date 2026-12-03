@@ -8,7 +8,7 @@ import cors from "cors";
 import { createApiRateLimiter } from "@/middleware/rateLimit";
 import compression from "compression";
 import { randomUUID } from "crypto";
-import { httpLogger } from "@/middleware/httpLogger";
+import { httpLogger, requestLogContext } from "@/middleware/httpLogger";
 import { createAuthMiddleware } from "@/middleware/authenticateToken";
 import { globalErrorHandler } from "@/middleware/globalErrorHandler";
 import AuthenticationTokenService from "@/modules/authentication/AuthenticationTokenService";
@@ -108,10 +108,6 @@ export class ExpressService extends BaseModule {
   private readonly authenticationTokenService: AuthenticationTokenService;
   private readonly apiVersionService: APIVersionService;
 
-  static makeRequestLabel(req: Request) {
-    return `${req.method ?? "request"} on ${req.originalUrl}`;
-  }
-
   constructor() {
     super("express.service", "Service for the express configuration and the http server of the API");
 
@@ -145,12 +141,11 @@ export class ExpressService extends BaseModule {
         allowedHeaders: ["Content-Type", "Authorization", "X-Auth-Transport"],
       }),
     );
-    // request ID for tracing
+    // request ID for tracing: sent as X-Request-ID header and logged as reqId (see requestLogContext)
     this.app.use((req: Request, res: Response, next: NextFunction) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (req as any).id = randomUUID();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      res.setHeader("X-Request-ID", (req as any).id);
+      const requestId = randomUUID();
+      req.id = requestId;
+      res.setHeader("X-Request-ID", requestId);
       next();
     });
     // request logging (before the rate limit, so rejected requests are logged as well)
@@ -209,7 +204,7 @@ export class ExpressService extends BaseModule {
 
     // 404 Handler
     this.app.use((req: Request, res: Response) => {
-      this.logger.warn({ path: req.path, method: req.method }, "Route not found");
+      this.logger.warn(requestLogContext(req), "Route not found");
       res.respondNotFound(`Route ${req.path} not found.`);
     });
 
@@ -231,7 +226,7 @@ export class ExpressService extends BaseModule {
 
       if (message !== INSUFFICIENT_PERMISSIONS_MESSAGE) {
         this.logger.warn(
-          { reason: message, userId: req.user?.id, path: req.baseUrl + req.path, method: req.method },
+          { ...requestLogContext(req), reason: message, userId: req.user?.id },
           "Access denied",
         );
       }

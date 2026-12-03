@@ -12,7 +12,7 @@ import { createTestToken, generateUser } from "@tests/test.helpers";
 import "@tests/integration.setup";
 
 function run(authorization?: string) {
-  const req = { headers: authorization === undefined ? {} : { authorization }, path: "/x", method: "GET" } as Request;
+  const req = { headers: authorization === undefined ? {} : { authorization }, originalUrl: "/api/x", method: "GET" } as Request;
   const res = { setHeader: vi.fn() } as unknown as Response;
   const next = vi.fn() as unknown as NextFunction;
 

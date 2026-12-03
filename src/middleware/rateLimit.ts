@@ -1,6 +1,7 @@
 import rateLimit, { type Options, type RateLimitRequestHandler } from "express-rate-limit";
 import env from "../../env";
 import { logger } from "@/utils/logger";
+import { requestLogContext } from "./httpLogger";
 
 export interface RateLimiterOptions {
   windowMs: number;
@@ -31,7 +32,7 @@ export function createRateLimiter({
     standardHeaders: true,
     legacyHeaders: false,
     handler: (req, res) => {
-      logger.warn({ ip: req.ip, path: req.originalUrl, method: req.method }, "Rate limit exceeded");
+      logger.warn({ ...requestLogContext(req), ip: req.ip }, "Rate limit exceeded");
       res.respondTooManyRequests(message);
     },
   });

@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction, RequestHandler } from "express";
 import AuthenticationTokenService, { type JwtPayload } from "@/modules/authentication/AuthenticationTokenService";
 import { logger } from "@/utils/logger";
+import { requestLogContext } from "./httpLogger";
 
 // Declare global Request extension
 // later we have to put this into a d.ts file!?
@@ -38,7 +39,7 @@ export function createAuthMiddleware(authenticationTokenService: AuthenticationT
       // tell the client why it is not authenticated, never log the token itself
       res.setHeader("WWW-Authenticate", 'Bearer error="invalid_token"');
       logger.warn(
-        { reason: error instanceof Error ? error.message : "unknown", path: req.path, method: req.method },
+        { ...requestLogContext(req), reason: error instanceof Error ? error.message : "unknown" },
         "Rejected access token",
       );
     }

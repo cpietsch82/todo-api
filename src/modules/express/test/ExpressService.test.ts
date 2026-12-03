@@ -6,6 +6,7 @@ import type { Request, Response } from "express";
 import { ExpressService, parseAllowedOrigins } from "@/modules/express/ExpressService";
 import { APIVersionService } from "@/modules/express/APIVersionService";
 import { db } from "@/db";
+import pino from "pino";
 import { logger } from "@/utils/logger";
 import { HttpError } from "@/utils/HttpError";
 import { DrizzleQueryError } from "drizzle-orm/errors";
@@ -157,12 +158,6 @@ describe("ExpressService", () => {
       expect(api.getRouter()).toBeDefined();
       expect(api.getServer()).not.toBeNull();
       expect(api.getServer()?.listening).toBe(true);
-    });
-
-    it("should build a request label from method and url", () => {
-      const label = ExpressService.makeRequestLabel({ method: "GET", originalUrl: "/api/todos" } as Request);
-
-      expect(label).toBe("GET on /api/todos");
     });
   });
 
@@ -747,6 +742,50 @@ describe("ExpressService", () => {
       expect(first.headers["x-request-id"]).toMatch(UUID_REGEX);
       expect(second.headers["x-request-id"]).toMatch(UUID_REGEX);
       expect(first.headers["x-request-id"]).not.toBe(second.headers["x-request-id"]);
+    });
+
+    it("should log the request line with the id of its X-Request-ID header", async () => {
+      // pino-http writes through a child logger, so the shared destination stream is watched
+      const stream = (logger as unknown as Record<symbol, { write: (line: string) => void }>)[pino.symbols.streamSym];
+      const write = vi.spyOn(stream, "write");
+
+      const response = await request(server).get("/api/version");
+
+      const requestId = response.headers["x-request-id"];
+      await vi.waitFor(() => {
+        const lines = write.mock.calls.map(([line]) => JSON.parse(String(line)));
+        expect(lines).toContainEqual(expect.objectContaining({ reqId: requestId, msg: "GET /api/version 200" }));
+      });
+    });
+
+    it("should log a missing route with the request id and the path without the query", async () => {
+      const warn = vi.spyOn(logger, "warn");
+
+      // outside of /api: there the authentication answers first
+      const response = await request(server).get("/does-not-exist?secret=1");
+
+      expect(response.status).toBe(404);
+      expect(warn).toHaveBeenCalledWith(
+        { reqId: response.headers["x-request-id"], method: "GET", path: "/does-not-exist" },
+        "Route not found",
+      );
+    });
+
+    it("should log an error of a route inside the api router with the request id and the full path", async () => {
+      const warn = vi.spyOn(logger, "warn");
+
+      const response = await request(server).get("/api/express-test/throw-with-status");
+
+      expect(response.status).toBe(403);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reqId: response.headers["x-request-id"],
+          method: "GET",
+          path: "/api/express-test/throw-with-status",
+          status: 403,
+        }),
+        expect.any(String),
+      );
     });
 
     it("should set security headers via helmet", async () => {
