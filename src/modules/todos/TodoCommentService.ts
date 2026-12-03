@@ -111,10 +111,6 @@ export class TodoCommentService extends BaseModule {
     this.commentEventsService = this.dependsOn(CommentEventsService);
   }
 
-  async getAllTodoComments(): Promise<TodoComment[]> {
-    return db.select().from(todoComments).orderBy(desc(todoComments.createdAt));
-  }
-
   async getAllTodoCommentsForUser(userId: string): Promise<TodoComment[]> {
     return db.select().from(todoComments).where(eq(todoComments.userId, userId)).orderBy(desc(todoComments.createdAt));
   }

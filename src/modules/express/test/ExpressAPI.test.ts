@@ -2,7 +2,7 @@ import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import type { Express, Request, Response } from "express";
+import type { Request, Response } from "express";
 import { ExpressAPI, parseAllowedOrigins } from "@/modules/express/Express";
 import { VersionService } from "@/modules/express/VersionService";
 import { db } from "@/db";
@@ -31,11 +31,6 @@ describe("ExpressAPI", () => {
     open.get("/respond-403", (_req: Request, res: Response) => res.respondAuthorizationInsufficient());
     open.get("/respond-403-detailed", (_req: Request, res: Response) =>
       res.respondAuthorizationInsufficient("Missing permissions: secret:permission", true),
-    );
-    open.get("/respond-missing-parameter", (_req: Request, res: Response) => res.respondMissingParameter("userId"));
-    open.get("/respond-missing-body", (_req: Request, res: Response) => res.respondMissingBody());
-    open.get("/respond-invalid-parameter", (_req: Request, res: Response) =>
-      res.respondInvalidParameter("limit", "must be a number"),
     );
     open.get("/respond-service-unavailable", (_req: Request, res: Response) =>
       res.respondServiceUnavailable("maintenance"),
@@ -676,27 +671,6 @@ describe("ExpressAPI", () => {
         expect(response.status).toBe(403);
         expect(response.body.message).toBe("Missing permissions: secret:permission");
       });
-    });
-
-    it("respondMissingParameter should return 400 with the parameter name", async () => {
-      const response = await request(server).get("/api/express-test/respond-missing-parameter");
-
-      expect(response.status).toBe(400);
-      expect(response.body.message).toBe("missing parameter userId");
-    });
-
-    it("respondMissingBody should return 400", async () => {
-      const response = await request(server).get("/api/express-test/respond-missing-body");
-
-      expect(response.status).toBe(400);
-      expect(response.body.message).toBe("missing body");
-    });
-
-    it("respondInvalidParameter should return 400 with the explanation", async () => {
-      const response = await request(server).get("/api/express-test/respond-invalid-parameter");
-
-      expect(response.status).toBe(400);
-      expect(response.body.message).toBe("parameter limit has invalid value: must be a number");
     });
 
     it("respondServiceUnavailable should return 503 with the message", async () => {

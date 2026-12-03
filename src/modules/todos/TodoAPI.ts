@@ -93,10 +93,6 @@ export class TodoAPI extends APIModule {
       requireTodoDeleteAccess(),
       typedHandler(this.deleteTodo.bind(this)),
     );
-    // weitere API Endpoints
-    // - getActiveTodos
-    // - getCompletedTodos
-    // => eventuell aber auch einfach eine query Route bauen mit der ich filter übergeben kann!
   }
 
   private async getAllTodos(req: Request, res: Response) {
@@ -158,7 +154,7 @@ export class TodoAPI extends APIModule {
 
     const newTodo = {
       ...todoRecord,
-      userId: req.user?.id, // TODO: überlegen, ob hier dann eine RequestingEntity sinnvoll wäre!
+      userId: req.user?.id,
     };
 
     // the list rights are checked once more under the lock of the list

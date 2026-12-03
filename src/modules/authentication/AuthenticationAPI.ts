@@ -78,10 +78,6 @@ export class AuthenticationAPI extends APIModule {
     this.router.post("/logout", createTokenRateLimiter(), validateRefreshBody, typedHandler(this.logout.bind(this)));
   }
 
-  private async checkMe(req: TypedRequestBody<{ user: object }>, res: Response) {
-    res.json({ user: req.user });
-  }
-
   /**
    * Answers with the new tokens. A client that asked for the cookie gets the refresh token only as cookie,
    * every other client gets it in the body as before.

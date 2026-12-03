@@ -10,11 +10,9 @@ import compression from "compression";
 import { randomUUID } from "crypto";
 import { httpLogger } from "@/middleware/httpLogger";
 import { createAuthMiddleware } from "@/middleware/authenticateToken";
-import { additionalRequestDetailsForTesting } from "@/middleware/additionalRequestDetailsForTesting";
 import { globalErrorHandler } from "@/middleware/globalErrorHandler";
 import AuthenticationTokenService from "@/modules/authentication/AuthenticationTokenService";
 import { requireAuthentication } from "@/middleware/permissions";
-// import https from "https";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { VersionService } from "./VersionService";
@@ -32,14 +30,6 @@ declare global {
       respondConflict: (message?: string, returnMessage?: boolean) => Response;
       respondTooManyRequests: (message?: string, returnMessage?: boolean) => Response;
       respondInternalServerError: (message?: string, returnMessage?: boolean) => Response;
-      respondMissingParameter: (param: string, status?: number, returnMessage?: boolean) => Response;
-      respondMissingBody: (status?: number, returnMessage?: boolean) => Response;
-      respondInvalidParameter: (
-        param: string,
-        explanation?: string,
-        status?: number,
-        returnMessage?: boolean,
-      ) => Response;
       respondServiceUnavailable: (message: string, status?: number, returnMessage?: boolean) => Response;
       respondOkNoContent: () => Response;
       respondNotFound: (message?: string) => Response;
@@ -50,10 +40,6 @@ declare global {
 // maximum size of a request body, bigger bodies are answered with 413
 export const BODY_LIMIT = "100kb";
 
-/**
- * Tells express how many reverse proxies are in front of the API, so `req.ip` (and with it the rate limit)
- * uses the client IP from X-Forwarded-For. Never use `true` here: then the header can be forged by any client.
- */
 /**
  * The origins of ALLOWED_ORIGINS (comma separated, spaces and empty entries ignored). Without any, no foreign origin
  * may call the api from a browser; the own frontend uses the same origin and needs none. A wildcard is not supported:
@@ -66,6 +52,10 @@ export function parseAllowedOrigins(value: string): string[] {
     .filter((origin) => origin.length > 0);
 }
 
+/**
+ * Tells express how many reverse proxies are in front of the API, so `req.ip` (and with it the rate limit)
+ * uses the client IP from X-Forwarded-For. Never use `true` here: then the header can be forged by any client.
+ */
 export function configureTrustProxy(app: Express, trustedProxies: number): void {
   app.set("trust proxy", trustedProxies > 0 ? trustedProxies : false);
 }
@@ -77,7 +67,6 @@ export type AsyncRequestHandler = (req: Request, res: Response, next: NextFuncti
 export type RouteHandler = RequestHandler | AsyncRequestHandler | Array<RequestHandler | AsyncRequestHandler>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ParamHandler = (req: Request, res: Response, next: NextFunction, name: string) => Promise<any> | any;
-// export type UnhandledRequestError = (err: Error, req: Request, res: Response, next: NextFunction) => Promise<any> | any;
 
 export interface SubRouter {
   route: (...paths: string[]) => SubRouter;
@@ -109,32 +98,6 @@ export type TypedRequest<TParams = any, TBody = any, TQuery = any> = Omit<Reques
   body: TBody;
   query: TQuery;
 };
-
-// // ✅ Authenticated Request (with User)
-// export interface AuthenticatedRequest extends Request {
-//   user: JwtPayload; // User is not optional (because it's authenticated)
-// }
-
-// // ✅ Authenticated + Typed Body
-// export type AuthenticatedRequestBody<TBody> = Omit<AuthenticatedRequest, "body"> & {
-//   body: TBody;
-// };
-
-// // ✅ Authenticated + Typed Params
-// export type AuthenticatedRequestParams<TParams> = Omit<AuthenticatedRequest, "params"> & {
-//   params: TParams;
-// };
-
-// // ✅ Authenticated + Typed Body + Params + Query (complete)
-// export type AuthenticatedTypedRequest<TParams = any, TBody = any, TQuery = any> = Omit<
-//   AuthenticatedRequest,
-//   "params" | "body" | "query"
-// > & {
-//   params: TParams;
-//   body: TBody;
-//   query: TQuery;
-//   user: JwtPayload;
-// };
 
 export class ExpressAPI extends BaseModule {
   private readonly app: Express;
@@ -211,17 +174,16 @@ export class ExpressAPI extends BaseModule {
     // errors of the authentication and of the public routes (auth, health, version); the routes of the modules are
     // added to the router later, their errors go on to the error handler of the app below
     this.router.use(globalErrorHandler("Unhandled error in a public route or the authentication"));
-    this.router.use(additionalRequestDetailsForTesting);
 
     // use api sub route per default
     this.app.use("/api", this.router);
 
     // api version check
     this.preAuthRouter.get("/version", async (_req: Request, res: Response) => {
-      const versionInfo = this.versionService.getVersionInfo()
+      const versionInfo = this.versionService.getVersionInfo();
 
-      res.json(versionInfo)
-    })
+      res.json(versionInfo);
+    });
 
     // api health check
     this.preAuthRouter.get("/health", async (_req: Request, res: Response) => {
@@ -254,18 +216,6 @@ export class ExpressAPI extends BaseModule {
     this.app.use(globalErrorHandler("Unhandled error"));
   }
 
-  // for later https availability
-  /**
-   * @returns an option object to configure the server's TLSSecureContext or so from {@link #credentials}
-   */
-  // buildSecureContextOptions() {
-  //   this.console.info("loaded certificate is valid until", this.credentials.certificateChain[0].validity.notAfter);
-  //   return {
-  //     key: pki.privateKeyToPem(this.credentials.privateKey),
-  //     cert: this.credentials.certificateChain.map((cert) => pki.certificateToPem(cert)).join(""),
-  //   };
-  // }
-
   /**
    * Added predefined response handlers to the response object from express
    */
@@ -295,20 +245,10 @@ export class ExpressAPI extends BaseModule {
       res.respondError(message, 429, returnMessage);
     res.respondInternalServerError = (message = "Internal Server Error", returnMessage = true) =>
       res.respondError(message, 500, returnMessage);
-    res.respondMissingParameter = (param, status = 400, returnMessage = true) =>
-      res.respondError(`missing parameter ${param}`, status, returnMessage);
-    res.respondMissingBody = (status = 400, returnMessage = true) =>
-      res.respondError("missing body", status, returnMessage);
-    res.respondInvalidParameter = (param, explanation = undefined, status = 400, returnMessage = true) => {
-      let message = `parameter ${param} has invalid value`;
-      if (explanation) message += `: ${explanation}`;
-      return res.respondError(message, status, returnMessage);
-    };
     res.respondServiceUnavailable = (message, status = 503, returnMessage = true) =>
       res.respondError(message, status, returnMessage);
     res.respondOkNoContent = () => res.status(204).end();
     res.respondNotFound = (message = "Not found.") => res.respondError(message, 404, true);
-    // res.betterRespondNotFound = (message = "Not found.") => res.status(410).send(message)
     return next();
   }
 
