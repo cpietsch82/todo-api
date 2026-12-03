@@ -1,12 +1,12 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import env from "../../../../env";
 import { db } from "@/db";
 import type { User } from "@/db/schema";
-import { todoLists } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoListAPI } from "@modules/todo-lists/TodoListAPI";
+import { todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoListAPI } from "@/modules/todo-lists/TodoListAPI";
 import { createAuthHeader, generateUser } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 
@@ -44,7 +44,7 @@ describe("Rate limit of invitations", () => {
     const blocked = await invite(owner, list.listId, "niemand3");
 
     expect(blocked.status).toBe(429);
-    expect(blocked.text).toBe("Too many invitations, please try again later.");
+    expect(blocked.body.message).toBe("Too many invitations, please try again later.");
   });
 
   it("should count per user, not per IP", async () => {

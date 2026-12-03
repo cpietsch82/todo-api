@@ -1,6 +1,6 @@
 /**
  * The only text a client gets for a 403 unless EXPOSE_ERROR_DETAILS is enabled, so a response does not reveal which
- * permission or rule denied the request (see respondAuthorizationInsufficient in the ExpressAPI).
+ * permission or rule denied the request (see respondAuthorizationInsufficient in the ExpressService).
  */
 export const INSUFFICIENT_PERMISSIONS_MESSAGE = "Insufficient Permissions!";
 
@@ -11,7 +11,7 @@ export const INSUFFICIENT_PERMISSIONS_MESSAGE = "Insufficient Permissions!";
  * the messages of all other errors stay in the logs.
  */
 export class HttpError extends Error {
-  public readonly status: number;
+  readonly status: number;
 
   constructor(status: number, message: string, cause?: unknown) {
     super(message, cause === undefined ? undefined : { cause });
@@ -37,6 +37,18 @@ export class HttpError extends Error {
 
   static conflict(message = "Conflict", cause?: unknown) {
     return new HttpError(409, message, cause);
+  }
+
+  static badGateway(message = "Bad gateway", cause?: unknown) {
+    return new HttpError(502, message, cause);
+  }
+
+  static serviceUnavailable(message = "Service unavailable", cause?: unknown) {
+    return new HttpError(503, message, cause);
+  }
+
+  static gatewayTimeout(message = "Gateway timeout", cause?: unknown) {
+    return new HttpError(504, message, cause);
   }
 }
 

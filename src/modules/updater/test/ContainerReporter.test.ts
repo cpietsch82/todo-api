@@ -1,10 +1,10 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { db } from "@/db";
-import { containerLogRequests } from "@modules/admin/schema/container.schema";
-import ContainerService from "@modules/admin/ContainerService";
-import { DockerCompose, mergeLogStreams, parseComposePs } from "@modules/updater/DockerCompose";
-import { ContainerReporter } from "@modules/updater/ContainerReporter";
+import { containerLogRequests } from "@/modules/admin/schema/container.schema";
+import ContainerService from "@/modules/admin/ContainerService";
+import { DockerCompose, mergeLogStreams, parseComposePs } from "@/modules/updater/DockerCompose";
+import { ContainerReporter } from "@/modules/updater/ContainerReporter";
 import { generateUser } from "@tests/test.helpers";
 import type { User } from "@/db/schema";
 import { FakeDocker } from "./FakeDocker";

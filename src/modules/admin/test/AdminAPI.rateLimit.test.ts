@@ -1,10 +1,10 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import env from "../../../../env";
-import { AdminAPI } from "@modules/admin/AdminAPI";
-import AuthorizationService from "@modules/authorization/AuthorizationService";
+import { AdminAPI } from "@/modules/admin/AdminAPI";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
 import { createAuthHeader, generateUser } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 
@@ -31,7 +31,7 @@ describe("AdminAPI rate limit of the docker operations", () => {
     expect(first.status).toBe(202);
     expect(second.status).toBe(409);
     expect(third.status).toBe(429);
-    expect(third.text).toBe("Too many docker operations from this IP, please try again later.");
+    expect(third.body.message).toBe("Too many docker operations from this IP, please try again later.");
   });
 
   it("should not limit the reading routes", async () => {

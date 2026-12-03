@@ -2,7 +2,7 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { users } from "@/modules/users/schema/user.schema";
 import { HttpError } from "@/utils/HttpError";
 import { todoLists, type TodoList } from "./schema/todo-list.schema";
-import type { DbTransaction } from "./TodoListService";
+import type { DbTransaction } from "@/db";
 
 // The lock order of every transaction that changes who may use a list (design 7.1):
 //   1. user rows a new row will reference (FOR SHARE, ordered by user_id)

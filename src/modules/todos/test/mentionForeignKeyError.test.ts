@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { InvalidMentionError, mapMentionForeignKeyError } from "../TodoCommentService";
+import { InvalidMentionError, mapMentionForeignKeyError } from "@/modules/todos/TodoCommentService";
 
 const mentionUserFk = "todo_comment_mentions_user_id_users_user_id_fk";
 

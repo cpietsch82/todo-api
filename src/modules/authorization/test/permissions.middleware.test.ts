@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 import type { NextFunction, Request, Response } from "express";
 import { requireAuthentication, requireListRole, requirePermissions } from "@/middleware/permissions";
-import type { TodoListService } from "@modules/todo-lists/TodoListService";
-import type { ListRole, TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import type { Permission } from "@modules/authorization/permissions";
+import type { TodoListService } from "@/modules/todo-lists/TodoListService";
+import type { ListRole, TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import type { Permission } from "@/modules/authorization/permissions";
 
 function createMocks(options: { authenticated?: boolean; permissions?: Permission[]; params?: Record<string, string> } = {}) {
   const { authenticated = true, permissions = [], params = {} } = options;

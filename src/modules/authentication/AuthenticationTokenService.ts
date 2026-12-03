@@ -1,17 +1,15 @@
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { JWTPayload, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
 import crypto from "node:crypto";
 import env from "../../../env";
-import UserService from "../users/UserService";
-import { buildJwtClaims, type Permission } from "../authorization/permissions";
-import AuthorizationService from "../authorization/AuthorizationService";
-import { db } from "@/db";
+import UserService from "@/modules/users/UserService";
+import { buildJwtClaims, type Permission } from "@/modules/authorization/permissions";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
+import { db, type DbExecutor, type DbTransaction } from "@/db";
 import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { refreshTokens, type RefreshTokenRecord } from "./schema/authentication.schema";
 
-type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-type Executor = typeof db | DbTransaction;
 
 /** why a refresh token cannot be rotated; the revocation that goes with it is already done in the transaction */
 interface RotationRejection {
@@ -62,12 +60,12 @@ export interface RefreshTokenFamily {
 // (e.g. two tabs), not as theft.
 export const REFRESH_TOKEN_REUSE_GRACE_MS = 10_000;
 
-class TokenService extends BaseModule {
-  protected userService: UserService;
-  protected authorizationService: AuthorizationService;
+export class AuthenticationTokenService extends BaseModule {
+  private readonly userService: UserService;
+  private readonly authorizationService: AuthorizationService;
 
   constructor() {
-    super("auth.token.service", "Business Logic for Token Management");
+    super("authentication-token.service", "Business Logic for Token Management");
 
     this.userService = this.dependsOn(UserService);
     this.authorizationService = this.dependsOn(AuthorizationService);
@@ -100,7 +98,7 @@ class TokenService extends BaseModule {
   }
 
   /** Ends a login: removes every token of the family, the used ones included. */
-  private async revokeFamily(familyId: string, executor: Executor = db): Promise<void> {
+  private async revokeFamily(familyId: string, executor: DbExecutor = db): Promise<void> {
     await executor.delete(refreshTokens).where(eq(refreshTokens.familyId, familyId));
   }
 
@@ -208,7 +206,7 @@ class TokenService extends BaseModule {
     const accessToken = await this.generateAccessToken(buildJwtClaims(user, authorization));
 
     type Outcome = { rejection: RotationRejection } | { successor: { token: string; expiresAt: Date } };
-    const outcome = await db.transaction(async (tx): Promise<Outcome> => {
+    const outcome = await db.transaction(async (tx: DbTransaction): Promise<Outcome> => {
       // concurrent rotations of the same token wait here, the second one then sees it used (within the grace period)
       const [stored] = await tx.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash)).for("update");
       if (!stored) return { rejection: { reason: "REFRESH_TOKEN_INVALID" } };
@@ -312,4 +310,4 @@ class TokenService extends BaseModule {
   }
 }
 
-export default TokenService;
+export default AuthenticationTokenService;

@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { and, eq, lt, sql } from "drizzle-orm";
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import {
   containerLogRequests,
   containerStatus,
@@ -39,7 +39,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export class ContainerService extends BaseModule {
   /** how long the api waits for the updater to answer a log request (shorter in the tests) */
-  public logWaitMs = 15_000;
+  logWaitMs = 15_000;
 
   constructor() {
     super("container.service", "Status and logs of the docker containers");

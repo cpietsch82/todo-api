@@ -4,11 +4,11 @@ import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import type { Todo, User } from "@/db/schema";
-import { TodoAPI } from "@modules/todos/TodoAPI";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
-import { TodoCommentService } from "@modules/todos/TodoCommentService";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
-import { resolveModule } from "@modules/core/resolveModule";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
+import { TodoCommentService } from "@/modules/todos/TodoCommentService";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { createAuthHeader, generateTodo, generateTodoComment, generateUser } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 

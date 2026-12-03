@@ -14,10 +14,6 @@
     "allowSyntheticDefaultImports": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@middleware/*": ["./src/middleware/*"],
-      "@db/*": ["./src/db/*"],
-      "@utils/*": ["./src/utils/*"],
-      "@modules/*": ["./src/modules/*"],
       "@tests/*": ["./tests/*"],
     }
   },

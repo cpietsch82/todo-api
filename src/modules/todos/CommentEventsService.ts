@@ -1,4 +1,4 @@
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { TodoService, type AccessingUser } from "./TodoService";
 import type { CommentRemoval, DiscussionComment } from "./TodoCommentService";
 
@@ -36,14 +36,14 @@ interface Subscription {
  * heartbeat, so a connection ends when its user loses access or the access token expires.
  */
 export class CommentEventsService extends BaseModule {
-  protected todoService: TodoService;
+  private readonly todoService: TodoService;
   /** in subscription order, so the oldest connection of a user comes first */
   private subscriptions: Subscription[] = [];
   /** set by closeAll (shutdown): connections that arrive late are closed right away */
   private closing = false;
 
   constructor() {
-    super("comment.events.service", "Live distribution of comment events");
+    super("comment-events.service", "Live distribution of comment events");
     this.todoService = this.dependsOn(TodoService);
   }
 
@@ -72,7 +72,7 @@ export class CommentEventsService extends BaseModule {
 
   startHeartbeat(intervalMs = COMMENT_EVENTS_HEARTBEAT_MS): () => void {
     const timer = setInterval(() => {
-      this.heartbeat().catch((error) => console.error("comment events heartbeat failed", error));
+      this.heartbeat().catch((error) => this.logger.error({ err: error }, "comment events: heartbeat failed"));
     }, intervalMs);
     timer.unref();
     return () => clearInterval(timer);
@@ -107,7 +107,7 @@ export class CommentEventsService extends BaseModule {
       todo = await this.todoService.getTodoById(todoId);
     } catch (error) {
       // transient: keep the streams, the next heartbeat tries again
-      console.error("comment events: loading the todo failed", error);
+      this.logger.error({ err: error, todoId }, "comment events: loading the todo failed");
       return;
     }
     for (const subscription of targets) {
@@ -124,7 +124,7 @@ export class CommentEventsService extends BaseModule {
         // the access check is async: the connection may have been closed meanwhile
         if (this.subscriptions.includes(subscription)) action(subscription.stream);
       } catch (error) {
-        console.error("comment events: delivering to a stream failed", error);
+        this.logger.error({ err: error, todoId }, "comment events: delivering to a stream failed");
         this.drop(subscription);
       }
     }
@@ -151,3 +151,5 @@ export class CommentEventsService extends BaseModule {
     }
   }
 }
+
+export default CommentEventsService;

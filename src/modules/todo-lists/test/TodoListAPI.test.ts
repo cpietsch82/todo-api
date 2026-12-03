@@ -1,14 +1,14 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { todos, type User } from "@/db/schema";
-import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoListAPI } from "@modules/todo-lists/TodoListAPI";
-import { TodoListService } from "@modules/todo-lists/TodoListService";
-import { MAX_LISTS_PER_USER } from "@modules/todo-lists/limits";
+import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoListAPI } from "@/modules/todo-lists/TodoListAPI";
+import { TodoListService } from "@/modules/todo-lists/TodoListService";
+import { MAX_LISTS_PER_USER } from "@/modules/todo-lists/limits";
 import { createAuthHeader, generateTodo, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 
@@ -72,7 +72,7 @@ describe("TodoListAPI", () => {
         .send({ listRecord: { name: "Eine zu viel" } });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("List limit reached");
+      expect(response.body.message).toBe("List limit reached");
     });
 
     it("should need the permission todo-lists:create", async () => {
@@ -240,7 +240,7 @@ describe("TodoListAPI", () => {
 
       for (const response of [patched, deleted]) {
         expect(response.status).toBe(409);
-        expect(response.text).toBe("The list changed meanwhile, please try again");
+        expect(response.body.message).toBe("The list changed meanwhile, please try again");
       }
       expect(await listById(list.listId)).toMatchObject({ name: list.name, ownerId: member.userId });
     });

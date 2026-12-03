@@ -1,17 +1,17 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { todos, users, type User } from "@/db/schema";
-import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import { MAX_TODOS_PER_LIST } from "@modules/todo-lists/limits";
-import { TodoAPI } from "@modules/todos/TodoAPI";
-import { TodoService } from "@modules/todos/TodoService";
-import { TodoListService } from "@modules/todo-lists/TodoListService";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
+import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import { MAX_TODOS_PER_LIST } from "@/modules/todo-lists/limits";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
+import { TodoService } from "@/modules/todos/TodoService";
+import { TodoListService } from "@/modules/todo-lists/TodoListService";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
 import { createAuthHeader, generateTodo, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import { logger } from "@/utils/logger";
@@ -105,7 +105,7 @@ describe("TodoAPI with lists", () => {
       const response = await create(owner, { ...TODO, listId: NON_EXISTENT_UUID });
 
       expect(response.status).toBe(404);
-      expect(response.text).toBe("List not found");
+      expect(response.body.message).toBe("List not found");
       expect(await db.select().from(todos)).toHaveLength(0);
     });
 
@@ -117,7 +117,7 @@ describe("TodoAPI with lists", () => {
       const response = await create(owner, { ...TODO, listId: list.listId });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("List is full");
+      expect(response.body.message).toBe("List is full");
     });
 
     it("should create a todo without list for listId null", async () => {
@@ -133,7 +133,7 @@ describe("TodoAPI with lists", () => {
       const response = await create(viewer, { ...TODO, listId: list.listId });
 
       expect(response.status).toBe(403);
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
       expect(warn).toHaveBeenCalledWith(
         expect.objectContaining({ reason: "List role editor required to add a todo" }),
         "Access denied",
@@ -187,7 +187,7 @@ describe("TodoAPI with lists", () => {
       const response = await patch(owner, todo.todoId, { listId: null });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("A todo of a deleted user cannot leave its list");
+      expect(response.body.message).toBe("A todo of a deleted user cannot leave its list");
       expect((await todoById(todo.todoId)).listId).toBe(list.listId);
     });
 
@@ -209,7 +209,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { listId: second.listId });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect((await todoById(todo.todoId)).listId).toBe(second.listId);
     });
 
@@ -239,7 +239,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { listId: list.listId });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect((await todoById(todo.todoId)).listId).toBe(list.listId);
     });
 
@@ -266,7 +266,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { listId: null });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect(await todoById(todo.todoId)).toMatchObject({ listId: null, userId: editor.userId });
     });
 
@@ -276,7 +276,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(editor, todo.todoId, { listId: null });
 
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
       expect(warn).toHaveBeenCalledWith(
         expect.objectContaining({ reason: "Moving needs the right to take the todo out of its list" }),
         "Access denied",
@@ -299,7 +299,7 @@ describe("TodoAPI with lists", () => {
       const response = await patch(owner, todo.todoId, { listId: null });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The creator is no longer a member of the list");
+      expect(response.body.message).toBe("The creator is no longer a member of the list");
       expect(await todoById(todo.todoId)).toMatchObject({ listId: list.listId, userId: editor.userId });
     });
 
@@ -310,7 +310,7 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { listId: target.listId });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect((await todoById(todo.todoId)).listId).toBe(target.listId);
     });
 
@@ -322,7 +322,7 @@ describe("TodoAPI with lists", () => {
       const response = await patch(owner, todo.todoId, { listId: null });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("A todo of a deleted user cannot leave its list");
+      expect(response.body.message).toBe("A todo of a deleted user cannot leave its list");
       expect((await todoById(todo.todoId)).listId).toBe(list.listId);
     });
   });
@@ -333,14 +333,14 @@ describe("TodoAPI with lists", () => {
 
       const response = await patch(owner, todo.todoId, { status: "finished" });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect((await todoById(todo.todoId)).status).toBe("finished");
     });
 
     it("should let an editor change any todo of the list", async () => {
       const todo = await generateTodo(owner.userId, { listId: list.listId });
 
-      expect((await patch(editor, todo.todoId, { status: "finished" })).status).toBe(201);
+      expect((await patch(editor, todo.todoId, { status: "finished" })).status).toBe(200);
     });
 
     it("should not let a viewer change a todo", async () => {
@@ -480,7 +480,7 @@ describe("TodoAPI with lists", () => {
       const response = await patch(owner, todo.todoId, { listId: null });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The list changed meanwhile, please try again");
+      expect(response.body.message).toBe("The list changed meanwhile, please try again");
       expect((await todoById(todo.todoId)).listId).toBe(second.listId);
     });
 
@@ -494,7 +494,7 @@ describe("TodoAPI with lists", () => {
       const response = await patch(editor, todo.todoId, { listId: list.listId, title: "Hafermilch" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The list changed meanwhile, please try again");
+      expect(response.body.message).toBe("The list changed meanwhile, please try again");
       expect(await todoById(todo.todoId)).toMatchObject({ listId: second.listId, title: todo.title });
     });
 
@@ -508,7 +508,7 @@ describe("TodoAPI with lists", () => {
       const response = await remove(owner, todo.todoId);
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The list changed meanwhile, please try again");
+      expect(response.body.message).toBe("The list changed meanwhile, please try again");
       expect(await todoById(todo.todoId)).toBeDefined();
     });
 
@@ -565,9 +565,9 @@ describe("TodoAPI with lists", () => {
       const move = await patch(editor, own.todoId, { listId: list.listId });
 
       expect(add.status).toBe(409);
-      expect(add.text).toBe("List is full");
+      expect(add.body.message).toBe("List is full");
       expect(move.status).toBe(409);
-      expect(move.text).toBe("List is full");
+      expect(move.body.message).toBe("List is full");
       expect((await todoById(own.todoId)).listId).toBeNull();
     });
   });

@@ -1,15 +1,15 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import bcrypt from "bcrypt";
 import { eq } from "drizzle-orm";
-import { AuthenticationAPI } from "../AuthenticationAPI";
+import { AuthenticationAPI } from "@/modules/authentication/AuthenticationAPI";
 import { getTestServer } from "@tests/integration.setup";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { updateUserSchema } from "@/modules/users/schema/user.schema";
-import { loginSchema, registerSchema } from "../schema/authentication.schema";
+import { loginSchema, registerSchema } from "@/modules/authentication/schema/authentication.schema";
 
 const PAYLOAD = {
   email: "Max.Mustermann@Example.COM",
@@ -59,7 +59,7 @@ describe("Normalization of e-mail and username", () => {
         .send({ ...PAYLOAD, email: " max.mustermann@example.com ", username: "someoneElse" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Email or username already in use");
+      expect(response.body.message).toBe("Email or username already in use");
     });
 
     it("should reject the same username in another spelling", async () => {
@@ -69,7 +69,7 @@ describe("Normalization of e-mail and username", () => {
         .send({ ...PAYLOAD, email: "other@example.com", username: "maxmustermann" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Email or username already in use");
+      expect(response.body.message).toBe("Email or username already in use");
     });
   });
 
@@ -80,7 +80,7 @@ describe("Normalization of e-mail and username", () => {
         .post("/api/auth/login")
         .send({ email: "  MAX.mustermann@example.com ", password: PAYLOAD.password });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
       expect(response.body.accessToken).toEqual(expect.any(String));
     });
 
@@ -92,7 +92,7 @@ describe("Normalization of e-mail and username", () => {
         .send({ email: "nobody@example.com", password: PAYLOAD.password });
 
       expect(response.status).toBe(401);
-      expect(response.text).toBe("Invalid credentials");
+      expect(response.body.message).toBe("Invalid credentials");
       expect(compare).toHaveBeenCalledTimes(1);
     });
   });

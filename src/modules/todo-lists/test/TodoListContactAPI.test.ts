@@ -1,12 +1,12 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import type { User } from "@/db/schema";
-import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoListContactAPI } from "@modules/todo-lists/TodoListContactAPI";
+import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoListContactAPI } from "@/modules/todo-lists/TodoListContactAPI";
 import { createAuthHeader, generateUser } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 

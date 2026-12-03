@@ -1,14 +1,14 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import type { User } from "@/db/schema";
-import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoListAPI } from "@modules/todo-lists/TodoListAPI";
-import { TodoListService } from "@modules/todo-lists/TodoListService";
-import { MAX_LISTS_PER_USER } from "@modules/todo-lists/limits";
+import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoListAPI } from "@/modules/todo-lists/TodoListAPI";
+import { TodoListService } from "@/modules/todo-lists/TodoListService";
+import { MAX_LISTS_PER_USER } from "@/modules/todo-lists/limits";
 import { createAuthHeader, generateUser } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 
@@ -81,7 +81,7 @@ describe("POST /api/todo-lists/:listId/transfer", () => {
       const response = await transfer(owner, target.userId);
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The new owner must be a member of the list");
+      expect(response.body.message).toBe("The new owner must be a member of the list");
     }
     expect((await listById(list.listId)).ownerId).toBe(owner.userId);
   });
@@ -124,7 +124,7 @@ describe("POST /api/todo-lists/:listId/transfer", () => {
     const response = await transfer(owner, editor.userId);
 
     expect(response.status).toBe(409);
-    expect(response.text).toBe("The list changed meanwhile, please try again");
+    expect(response.body.message).toBe("The list changed meanwhile, please try again");
     expect((await listById(list.listId)).ownerId).toBe(viewer.userId);
   });
 
@@ -136,7 +136,7 @@ describe("POST /api/todo-lists/:listId/transfer", () => {
     const response = await transfer(owner, viewer.userId);
 
     expect(response.status).toBe(409);
-    expect(response.text).toBe("List limit reached");
+    expect(response.body.message).toBe("List limit reached");
     expect((await listById(list.listId)).ownerId).toBe(owner.userId);
   });
 

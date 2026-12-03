@@ -1,10 +1,10 @@
 import { logger } from "@/utils/logger";
-import { isConstructing, resolveModule, takeConstructPermit, type ModuleClass } from "@modules/core/resolveModule";
+import { isConstructing, resolveModule, takeConstructPermit, type ModuleClass } from "./resolveModule";
 
 export abstract class BaseModule {
   private readonly moduleId;
-  public description;
-  protected logger;
+  readonly description;
+  protected readonly logger;
 
   constructor(moduleId: string, description: string) {
     // the one instance lives in the cache of resolveModule, a module built with new would be a second one

@@ -1,6 +1,6 @@
 import { pgTable, uuid, varchar, text, timestamp, index, pgEnum, integer, check } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
-import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "@/modules/users/schema/user.schema";
 import { todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
@@ -26,10 +26,6 @@ export const todos = pgTable(
     version: integer("version").default(1).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-    // Unix-Timestamp in Sekunden (BigInt)
-    // created_at: bigint("created_at", { mode: 'number' })
-    // .default(sql`extract(epoch from now())`)
-    // .notNull(),
   },
   (table) => [
     index("idx_todos_user_id").on(table.userId),
@@ -64,8 +60,6 @@ export const InsertTodoSchema = createInsertSchema(todos, {
   status: z.enum(todoStatusEnum.enumValues),
 });
 
-export const SelectTodoSchema = createSelectSchema(todos);
-
 export const createTodoSchema = z.object({
   todoRecord: InsertTodoSchema.omit({
     todoId: true,
@@ -84,7 +78,6 @@ export const todoByIdSchema = z.object({
 });
 
 export const updateTodoSchema = z.object({
-  // todoId: z.uuid("Invalid TodoId"),
   updates: InsertTodoSchema.omit({
     todoId: true,
     userId: true,
@@ -99,36 +92,6 @@ export const updateTodoSchema = z.object({
     .partial(),
 });
 
-// Schemas für spezielle Aktionen
-// export const queryTodosSchema = z.object({
-//   query: z
-//     .object({
-//       status: z.enum(todoStatusEnum.enumValues).optional(),
-//       userId: z.uuid().optional(),
-//       tags: z
-//         .string()
-//         .transform((str) =>
-//           str
-//             .split(",")
-//             .map((s) => s.trim())
-//             .filter(Boolean),
-//         )
-//         .optional(),
-//       limit: z
-//         .string()
-//         .regex(/^\d+$/, "Limit muss eine Zahl sein")
-//         .transform(Number)
-//         .refine((n) => n >= 1 && n <= 100, "Limit muss zwischen 1 und 100 liegen")
-//         .optional(),
-//     })
-//     .optional(),
-// });
-
-// Type Exports (NOCH NICHT IN VERWENDUNG!!! EVENTUELL GARNICHT NOTWENDIG!)
-export type InsertTodo = z.infer<typeof InsertTodoSchema>;
-export type SelectTodo = z.infer<typeof SelectTodoSchema>;
-
 export type CreateTodoBody = z.infer<typeof createTodoSchema>;
 export type UpdateTodoBody = z.infer<typeof updateTodoSchema>;
 export type TodoByIdParams = z.infer<typeof todoByIdSchema>;
-// export type QueryTodosQuery = z.infer<typeof queryTodosSchema>['query'];

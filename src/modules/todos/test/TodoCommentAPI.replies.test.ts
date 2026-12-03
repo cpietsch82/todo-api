@@ -1,16 +1,16 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import type { Todo, User } from "@/db/schema";
-import { todoListMembers, todoLists, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoAPI } from "@modules/todos/TodoAPI";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
-import { TodoCommentService } from "@modules/todos/TodoCommentService";
-import { decodeCommentCursor } from "@modules/todos/commentCursor";
+import { todoListMembers, todoLists, type TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
+import { TodoCommentService } from "@/modules/todos/TodoCommentService";
+import { decodeCommentCursor } from "@/modules/todos/commentCursor";
 import { pglite } from "@tests/test.db";
 import {
   createAuthHeader,
@@ -261,7 +261,7 @@ describe("Pages of the discussion of a todo", () => {
       const foreignParent = await generateTodoComment(otherTodo.todoId, owner.userId);
       const response = await post(viewer, { todoId: todo.todoId, comment: "x", parentCommentId: foreignParent.commentId });
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Invalid parent comment");
+      expect(response.body.message).toBe("Invalid parent comment");
       expect(await countComments(todo.todoId)).toBe(0);
     });
 
@@ -269,13 +269,13 @@ describe("Pages of the discussion of a todo", () => {
       const parent = await placeholder(todo.todoId);
       const response = await post(viewer, { todoId: todo.todoId, comment: "x", parentCommentId: parent.commentId });
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Invalid parent comment");
+      expect(response.body.message).toBe("Invalid parent comment");
     });
 
     it("should refuse an unknown parent", async () => {
       const response = await post(viewer, { todoId: todo.todoId, comment: "x", parentCommentId: NON_EXISTENT_UUID });
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Invalid parent comment");
+      expect(response.body.message).toBe("Invalid parent comment");
     });
   });
 
@@ -525,7 +525,7 @@ describe("Pages of the discussion of a todo", () => {
 
       expect(response.status).toBe(403);
       // the reason is only logged, the client gets the general text
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
       expect(warn).toHaveBeenCalledWith(
         expect.objectContaining({ reason: "Only moderators may delete a whole thread" }),
         "Access denied",

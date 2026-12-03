@@ -1,22 +1,22 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { NextFunction, Request, Response } from "express";
 import crypto from "node:crypto";
 import { SignJWT } from "jose";
 import env from "../../../env";
 import { createAuthMiddleware } from "@/middleware/authenticateToken";
-import TokenService, { JWT_AUDIENCE, JWT_ISSUER } from "@modules/authentication/TokenService";
+import AuthenticationTokenService, { JWT_AUDIENCE, JWT_ISSUER } from "@/modules/authentication/AuthenticationTokenService";
 import { logger } from "@/utils/logger";
 import { createTestToken, generateUser } from "@tests/test.helpers";
 // registers the database cleanup hooks (users are removed after each test)
 import "@tests/integration.setup";
 
 function run(authorization?: string) {
-  const req = { headers: authorization === undefined ? {} : { authorization }, path: "/x", method: "GET" } as Request;
+  const req = { headers: authorization === undefined ? {} : { authorization }, originalUrl: "/api/x", method: "GET" } as Request;
   const res = { setHeader: vi.fn() } as unknown as Response;
   const next = vi.fn() as unknown as NextFunction;
 
-  const middleware = createAuthMiddleware(resolveModule(TokenService));
+  const middleware = createAuthMiddleware(resolveModule(AuthenticationTokenService));
 
   return Promise.resolve(middleware(req, res, next) as unknown as Promise<void>).then(() => ({ req, res, next }));
 }

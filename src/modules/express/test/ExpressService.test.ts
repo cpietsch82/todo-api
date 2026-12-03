@@ -1,11 +1,12 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import type { Express, Request, Response } from "express";
-import { ExpressAPI, parseAllowedOrigins } from "@modules/express/Express";
-import { VersionService } from "@modules/express/VersionService";
+import type { Request, Response } from "express";
+import { ExpressService, parseAllowedOrigins } from "@/modules/express/ExpressService";
+import { APIVersionService } from "@/modules/express/APIVersionService";
 import { db } from "@/db";
+import pino from "pino";
 import { logger } from "@/utils/logger";
 import { HttpError } from "@/utils/HttpError";
 import { DrizzleQueryError } from "drizzle-orm/errors";
@@ -14,13 +15,13 @@ import { createAuthHeader, generateUser, UUID_REGEX } from "@tests/test.helpers"
 import { getTestApp, getTestServer } from "@tests/integration.setup";
 import packageJson from "../../../../package.json";
 
-describe("ExpressAPI", () => {
+describe("ExpressService", () => {
   let server: Server;
-  let api: ExpressAPI;
+  let api: ExpressService;
 
   beforeAll(() => {
     server = getTestServer();
-    api = resolveModule(ExpressAPI);
+    api = resolveModule(ExpressService);
 
     // routes without authentication, used to check the predefined response helpers
     const open = api.preAuthRoute("/express-test");
@@ -31,11 +32,6 @@ describe("ExpressAPI", () => {
     open.get("/respond-403", (_req: Request, res: Response) => res.respondAuthorizationInsufficient());
     open.get("/respond-403-detailed", (_req: Request, res: Response) =>
       res.respondAuthorizationInsufficient("Missing permissions: secret:permission", true),
-    );
-    open.get("/respond-missing-parameter", (_req: Request, res: Response) => res.respondMissingParameter("userId"));
-    open.get("/respond-missing-body", (_req: Request, res: Response) => res.respondMissingBody());
-    open.get("/respond-invalid-parameter", (_req: Request, res: Response) =>
-      res.respondInvalidParameter("limit", "must be a number"),
     );
     open.get("/respond-service-unavailable", (_req: Request, res: Response) =>
       res.respondServiceUnavailable("maintenance"),
@@ -149,11 +145,11 @@ describe("ExpressAPI", () => {
   // ---------------------------------------------------------------------------
   describe("module", () => {
     it("should always return the same singleton instance", () => {
-      expect(resolveModule(ExpressAPI)).toBe(api);
+      expect(resolveModule(ExpressService)).toBe(api);
     });
 
     it("should expose its module id and description", () => {
-      expect(api.getModuleId()).toBe("express.api");
+      expect(api.getModuleId()).toBe("express.service");
       expect(api.description).toBeTruthy();
     });
 
@@ -162,12 +158,6 @@ describe("ExpressAPI", () => {
       expect(api.getRouter()).toBeDefined();
       expect(api.getServer()).not.toBeNull();
       expect(api.getServer()?.listening).toBe(true);
-    });
-
-    it("should build a request label from method and url", () => {
-      const label = ExpressAPI.makeRequestLabel({ method: "GET", originalUrl: "/api/todos" } as Request);
-
-      expect(label).toBe("GET on /api/todos");
     });
   });
 
@@ -241,10 +231,10 @@ describe("ExpressAPI", () => {
       expect(response.body.commit).toBeDefined();
     });
 
-    it("should match the output of the VersionService", async () => {
+    it("should match the output of the APIVersionService", async () => {
       const response = await request(server).get("/api/version");
 
-      expect(response.body).toEqual(resolveModule(VersionService).getVersionInfo());
+      expect(response.body).toEqual(resolveModule(APIVersionService).getVersionInfo());
     });
 
     it("should use the commit from the environment when available", async () => {
@@ -382,7 +372,7 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/this-route-does-not-exist");
 
       expect(response.status).toBe(404);
-      expect(response.text).toBe("Route /this-route-does-not-exist not found.");
+      expect(response.body.message).toBe("Route /this-route-does-not-exist not found.");
     });
 
     it("should return 404 for an unknown api route when authenticated", async () => {
@@ -406,7 +396,7 @@ describe("ExpressAPI", () => {
         .send("{ not valid json");
 
       expect(response.status).toBe(400);
-      expect(response.text).toContain("JSON");
+      expect(response.body.message).toContain("JSON");
     });
   });
 
@@ -418,7 +408,7 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/throw");
 
       expect(response.status).toBe(500);
-      expect(response.text).toBe(`Internal Server Error (Error ID: ${response.headers["x-error-id"]})`);
+      expect(response.body.message).toBe(`Internal Server Error (Error ID: ${response.headers["x-error-id"]})`);
       expect(response.text).not.toContain("sync failure");
     });
 
@@ -434,7 +424,7 @@ describe("ExpressAPI", () => {
 
       expect(response.status).toBe(403);
       // every 403 gets the same generic text, whatever produced it
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
       expect(response.headers["x-error-id"]).toBeUndefined();
     });
 
@@ -442,7 +432,7 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/throw-with-status-code");
 
       expect(response.status).toBe(429);
-      expect(response.text).toBe("Too Many Requests");
+      expect(response.body.message).toBe("Too Many Requests");
     });
 
     it("should fall back to 500 when the error carries no error status", async () => {
@@ -463,7 +453,7 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/throw-exposed");
 
       expect(response.status).toBe(422);
-      expect(response.text).toBe("visible for the client");
+      expect(response.body.message).toBe("visible for the client");
     });
 
     it("should expose the message of an HttpError with its status", async () => {
@@ -478,7 +468,8 @@ describe("ExpressAPI", () => {
         const response = await request(server).get(`/api/express-test/${route}`);
 
         expect(response.status).toBe(status);
-        expect(response.text).toBe(message);
+        expect(response.headers["content-type"]).toMatch(/^application\/json/);
+        expect(response.body).toEqual({ status: "error", message });
         expect(response.headers["x-error-id"]).toBeUndefined();
       }
     });
@@ -487,14 +478,14 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/throw-http-error");
 
       expect(response.status).toBe(403);
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
     });
 
     it("should map a unique violation to 409 without leaking the query", async () => {
       const response = await request(server).get("/api/express-test/throw-unique-violation");
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Resource already exists");
+      expect(response.body.message).toBe("Resource already exists");
       expect(response.text).not.toContain("secret@mail.com");
     });
 
@@ -502,7 +493,7 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/throw-check-violation");
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Conflict with the current state, please try again");
+      expect(response.body.message).toBe("Conflict with the current state, please try again");
       expect(response.text).not.toContain("secret@mail.com");
     });
 
@@ -517,7 +508,7 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/throw-deadlock");
 
       expect(response.status).toBe(503);
-      expect(response.text).toBe("The database is busy, please try again");
+      expect(response.body.message).toBe("The database is busy, please try again");
       expect(response.headers["x-error-id"]).toMatch(UUID_REGEX);
     });
 
@@ -525,7 +516,7 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/throw-foreign-key-violation");
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Referenced resource does not exist");
+      expect(response.body.message).toBe("Referenced resource does not exist");
     });
 
     it("should add a unique error id header for 5xx errors", async () => {
@@ -561,7 +552,7 @@ describe("ExpressAPI", () => {
         .send("{ not valid json");
 
       expect(response.status).toBe(400);
-      expect(response.text).toContain("JSON");
+      expect(response.body.message).toContain("JSON");
     });
 
     it("should not expose the stack trace by default", async () => {
@@ -579,8 +570,8 @@ describe("ExpressAPI", () => {
         const response = await request(server).get("/api/express-test/throw");
 
         expect(response.status).toBe(500);
-        expect(response.text).toContain("sync failure");
-        expect(response.text).toContain("at ");
+        expect(response.body.message).toContain("sync failure");
+        expect(response.body.message).toContain("at ");
         expect(response.headers["x-error-id"]).toMatch(UUID_REGEX);
       });
 
@@ -588,16 +579,16 @@ describe("ExpressAPI", () => {
         const response = await request(server).get("/api/express-test/throw-unique-violation");
 
         expect(response.status).toBe(409);
-        expect(response.text).toContain("Failed query");
+        expect(response.body.message).toContain("Failed query");
       });
 
       it("should not send the values of a failed query, only the query with its placeholders", async () => {
         const response = await request(server).get("/api/express-test/throw-failed-query");
 
         expect(response.status).toBe(500);
-        expect(response.text).toContain('select * from "authentications"');
-        expect(response.text).toContain("params: [REDACTED]");
-        expect(response.text).toContain("at ");
+        expect(response.body.message).toContain('select * from "authentications"');
+        expect(response.body.message).toContain("params: [REDACTED]");
+        expect(response.body.message).toContain("at ");
         expect(response.text).not.toContain("secretPasswordHash");
         expect(response.text).not.toContain("jane@example.com");
       });
@@ -606,7 +597,7 @@ describe("ExpressAPI", () => {
         const response = await request(server).get("/api/express-test/throw-http-error");
 
         expect(response.status).toBe(403);
-        expect(response.text).toBe("not allowed here");
+        expect(response.body.message).toBe("not allowed here");
       });
     });
   });
@@ -619,21 +610,21 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/respond-error");
 
       expect(response.status).toBe(500);
-      expect(response.text).toBe("something broke");
+      expect(response.body.message).toBe("something broke");
     });
 
-    it("respondError should hide the message by default", async () => {
+    it("respondError should hide the message by default and send only the text of the status", async () => {
       const response = await request(server).get("/api/express-test/respond-error-hidden");
 
       expect(response.status).toBe(500);
-      expect(response.text).toBe("");
+      expect(response.body).toEqual({ status: "error", message: "Internal Server Error" });
     });
 
     it("respondError should use a custom status code", async () => {
       const response = await request(server).get("/api/express-test/respond-error-custom");
 
       expect(response.status).toBe(418);
-      expect(response.text).toBe("teapot");
+      expect(response.body.message).toBe("teapot");
     });
 
     it("respondAuthorizationRequired should return 401", async () => {
@@ -653,7 +644,7 @@ describe("ExpressAPI", () => {
         const response = await request(server).get("/api/express-test/respond-403-detailed");
 
         expect(response.status).toBe(403);
-        expect(response.text).toBe("Insufficient Permissions!");
+        expect(response.body.message).toBe("Insufficient Permissions!");
       });
 
       it("should log the real reason, so it can still be looked up", async () => {
@@ -673,36 +664,15 @@ describe("ExpressAPI", () => {
         const response = await request(server).get("/api/express-test/respond-403-detailed");
 
         expect(response.status).toBe(403);
-        expect(response.text).toBe("Missing permissions: secret:permission");
+        expect(response.body.message).toBe("Missing permissions: secret:permission");
       });
-    });
-
-    it("respondMissingParameter should return 400 with the parameter name", async () => {
-      const response = await request(server).get("/api/express-test/respond-missing-parameter");
-
-      expect(response.status).toBe(400);
-      expect(response.text).toBe("missing parameter userId");
-    });
-
-    it("respondMissingBody should return 400", async () => {
-      const response = await request(server).get("/api/express-test/respond-missing-body");
-
-      expect(response.status).toBe(400);
-      expect(response.text).toBe("missing body");
-    });
-
-    it("respondInvalidParameter should return 400 with the explanation", async () => {
-      const response = await request(server).get("/api/express-test/respond-invalid-parameter");
-
-      expect(response.status).toBe(400);
-      expect(response.text).toBe("parameter limit has invalid value: must be a number");
     });
 
     it("respondServiceUnavailable should return 503 with the message", async () => {
       const response = await request(server).get("/api/express-test/respond-service-unavailable");
 
       expect(response.status).toBe(503);
-      expect(response.text).toBe("maintenance");
+      expect(response.body.message).toBe("maintenance");
     });
 
     it("respondBadRequest should return 400 with the default and a custom message", async () => {
@@ -710,9 +680,9 @@ describe("ExpressAPI", () => {
       const customResponse = await request(server).get("/api/express-test/respond-bad-request-custom");
 
       expect(defaultResponse.status).toBe(400);
-      expect(defaultResponse.text).toBe("Bad request");
+      expect(defaultResponse.body.message).toBe("Bad request");
       expect(customResponse.status).toBe(400);
-      expect(customResponse.text).toBe("check your input");
+      expect(customResponse.body.message).toBe("check your input");
     });
 
     it("respondConflict should return 409 with the default and a custom message", async () => {
@@ -720,23 +690,23 @@ describe("ExpressAPI", () => {
       const customResponse = await request(server).get("/api/express-test/respond-conflict-custom");
 
       expect(defaultResponse.status).toBe(409);
-      expect(defaultResponse.text).toBe("Conflict");
+      expect(defaultResponse.body.message).toBe("Conflict");
       expect(customResponse.status).toBe(409);
-      expect(customResponse.text).toBe("already exists");
+      expect(customResponse.body.message).toBe("already exists");
     });
 
     it("respondTooManyRequests should return 429", async () => {
       const response = await request(server).get("/api/express-test/respond-too-many-requests");
 
       expect(response.status).toBe(429);
-      expect(response.text).toBe("Too many requests");
+      expect(response.body.message).toBe("Too many requests");
     });
 
     it("respondInternalServerError should return 500 with the default message", async () => {
       const response = await request(server).get("/api/express-test/respond-internal-server-error");
 
       expect(response.status).toBe(500);
-      expect(response.text).toBe("Internal Server Error");
+      expect(response.body.message).toBe("Internal Server Error");
     });
 
     it("respondOkNoContent should return 204 without a body", async () => {
@@ -750,14 +720,14 @@ describe("ExpressAPI", () => {
       const response = await request(server).get("/api/express-test/respond-not-found");
 
       expect(response.status).toBe(404);
-      expect(response.text).toBe("Not found.");
+      expect(response.body.message).toBe("Not found.");
     });
 
     it("respondNotFound should return 404 with a custom message", async () => {
       const response = await request(server).get("/api/express-test/respond-not-found-custom");
 
       expect(response.status).toBe(404);
-      expect(response.text).toBe("no todo here");
+      expect(response.body.message).toBe("no todo here");
     });
   });
 
@@ -772,6 +742,50 @@ describe("ExpressAPI", () => {
       expect(first.headers["x-request-id"]).toMatch(UUID_REGEX);
       expect(second.headers["x-request-id"]).toMatch(UUID_REGEX);
       expect(first.headers["x-request-id"]).not.toBe(second.headers["x-request-id"]);
+    });
+
+    it("should log the request line with the id of its X-Request-ID header", async () => {
+      // pino-http writes through a child logger, so the shared destination stream is watched
+      const stream = (logger as unknown as Record<symbol, { write: (line: string) => void }>)[pino.symbols.streamSym];
+      const write = vi.spyOn(stream, "write");
+
+      const response = await request(server).get("/api/version");
+
+      const requestId = response.headers["x-request-id"];
+      await vi.waitFor(() => {
+        const lines = write.mock.calls.map(([line]) => JSON.parse(String(line)));
+        expect(lines).toContainEqual(expect.objectContaining({ reqId: requestId, msg: "GET /api/version 200" }));
+      });
+    });
+
+    it("should log a missing route with the request id and the path without the query", async () => {
+      const warn = vi.spyOn(logger, "warn");
+
+      // outside of /api: there the authentication answers first
+      const response = await request(server).get("/does-not-exist?secret=1");
+
+      expect(response.status).toBe(404);
+      expect(warn).toHaveBeenCalledWith(
+        { reqId: response.headers["x-request-id"], method: "GET", path: "/does-not-exist" },
+        "Route not found",
+      );
+    });
+
+    it("should log an error of a route inside the api router with the request id and the full path", async () => {
+      const warn = vi.spyOn(logger, "warn");
+
+      const response = await request(server).get("/api/express-test/throw-with-status");
+
+      expect(response.status).toBe(403);
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reqId: response.headers["x-request-id"],
+          method: "GET",
+          path: "/api/express-test/throw-with-status",
+          status: 403,
+        }),
+        expect.any(String),
+      );
     });
 
     it("should set security headers via helmet", async () => {

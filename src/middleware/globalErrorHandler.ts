@@ -1,4 +1,5 @@
 import { logger, serializeError } from "@/utils/logger";
+import { requestLogContext } from "./httpLogger";
 import env from "../../env";
 import { HttpError } from "@/utils/HttpError";
 import {
@@ -53,7 +54,7 @@ function resolveError(error: ErrorWithStatus): ResolvedError {
 }
 
 /**
- * Sends the response via the response helpers of the ExpressAPI, so the response format is defined in one place.
+ * Sends the response via the response helpers of the ExpressService, so the response format is defined in one place.
  */
 function respond(res: Response, status: number, message: string) {
   switch (status) {
@@ -93,7 +94,7 @@ export const globalErrorHandler = (messagePrefix = "") => {
     const errorId = status >= 500 ? randomUUID() : undefined;
 
     const logMessage = messagePrefix ? `${messagePrefix}: ${caughtError.message}` : caughtError.message;
-    const logContext = { errorId, err: caughtError, path: req.path, method: req.method, status };
+    const logContext = { ...requestLogContext(req), errorId, err: caughtError, status };
     if (status >= 500) logger.error(logContext, logMessage);
     else logger.warn(logContext, logMessage);
 

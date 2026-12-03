@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { AnyColumn, and, asc, eq, isNull, SQLWrapper } from "drizzle-orm";
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { users, type NewUser, type UpdateUser, type User } from "./schema/user.schema";
 import { todos } from "@/modules/todos/schema/todo.schema";
 import { todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
@@ -9,8 +9,8 @@ import { withRetryOnDeadlock } from "@/utils/dbErrors";
 import { TodoCommentService } from "@/modules/todos/TodoCommentService";
 
 export class UserService extends BaseModule {
-  protected todoListService: TodoListService;
-  protected todoCommentService: TodoCommentService;
+  private readonly todoListService: TodoListService;
+  private readonly todoCommentService: TodoCommentService;
 
   constructor() {
     super("user.service", "Business logic for User management");
@@ -74,7 +74,7 @@ export class UserService extends BaseModule {
           .for("update");
         await tx.select({ todoId: todos.todoId }).from(todos).where(eq(todos.userId, userId)).orderBy(asc(todos.todoId)).for("update");
 
-        for (const { listId } of ownLists) await this.todoListService.deleteList(listId, tx);
+        for (const { listId } of ownLists) await this.todoListService.deleteList(listId, undefined, tx);
 
         await tx.delete(todos).where(and(eq(todos.userId, userId), isNull(todos.listId)));
         // comments are the last locked level: user, lists, todos, comments

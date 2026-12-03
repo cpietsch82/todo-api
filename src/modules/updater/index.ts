@@ -1,4 +1,4 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import fs from "node:fs";
 import path from "node:path";
 import env from "../../../env";

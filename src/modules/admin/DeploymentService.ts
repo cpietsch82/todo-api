@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { HttpError } from "@/utils/HttpError";
 import { isUniqueViolation } from "@/utils/dbErrors";
 import { deployments, type Deployment, type DeploymentAction } from "./schema/deployment.schema";

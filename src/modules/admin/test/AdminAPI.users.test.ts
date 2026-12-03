@@ -1,11 +1,11 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import { AdminAPI } from "@modules/admin/AdminAPI";
-import { UserAPI } from "@modules/users/UserAPI";
-import AuthorizationService from "@modules/authorization/AuthorizationService";
-import { getPermissionsForRoles, type UserRole } from "@modules/authorization/permissions";
+import { AdminAPI } from "@/modules/admin/AdminAPI";
+import { UserAPI } from "@/modules/users/UserAPI";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
+import { getPermissionsForRoles, type UserRole } from "@/modules/authorization/permissions";
 import { createAuthHeader, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import type { User } from "@/db/schema";
@@ -165,7 +165,7 @@ describe("AdminAPI users and roles", () => {
         .send({ roles: ["user", "superuser"] });
 
       expect(response.status).toBe(400);
-      expect(response.text).toBe("Unknown role: superuser");
+      expect(response.body.message).toBe("Unknown role: superuser");
       expect(await rolesOf(other)).toEqual(["user"]);
     });
 
@@ -246,7 +246,7 @@ describe("AdminAPI users and roles", () => {
           .send({ roles: ["user"] });
 
         expect(response.status).toBe(409);
-        expect(response.text).toBe("You cannot remove your own role admin");
+        expect(response.body.message).toBe("You cannot remove your own role admin");
         expect(await rolesOf(admin)).toEqual(["admin", "user"]);
       });
 

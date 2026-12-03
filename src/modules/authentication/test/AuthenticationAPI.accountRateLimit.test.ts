@@ -1,9 +1,9 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import env from "../../../../env";
-import { AuthenticationAPI } from "../AuthenticationAPI";
+import { AuthenticationAPI } from "@/modules/authentication/AuthenticationAPI";
 import { getTestServer } from "@tests/integration.setup";
 import { db } from "@/db";
 import { users, authentications } from "@/db/schema";
@@ -44,14 +44,14 @@ describe("AuthAPI failed logins per account", () => {
     const blockedCorrect = await login(server, "alice@example.com", PASSWORD);
 
     expect(blocked.status).toBe(429);
-    expect(blocked.text).toBe("Too many login attempts, please try again later.");
+    expect(blocked.body.message).toBe("Too many login attempts, please try again later.");
     expect(blockedCorrect.status).toBe(429);
   });
 
   it("should not block other accounts", async () => {
     const other = await login(server, "bob@example.com", PASSWORD);
 
-    expect(other.status).toBe(201);
+    expect(other.status).toBe(200);
   });
 
   it("should give unknown e-mails the same limit, so the block does not reveal which accounts exist", async () => {
@@ -62,6 +62,6 @@ describe("AuthAPI failed logins per account", () => {
     const blocked = await login(server, "nobody@example.com", "wrongPassword1");
 
     expect(blocked.status).toBe(429);
-    expect(blocked.text).toBe("Too many login attempts, please try again later.");
+    expect(blocked.body.message).toBe("Too many login attempts, please try again later.");
   });
 });

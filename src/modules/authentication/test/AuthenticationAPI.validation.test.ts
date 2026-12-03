@@ -1,15 +1,15 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
-import { AuthenticationAPI } from "../AuthenticationAPI";
+import { AuthenticationAPI } from "@/modules/authentication/AuthenticationAPI";
 import { getTestServer } from "@tests/integration.setup";
 import { db } from "@/db";
 import { authentications, roles, users } from "@/db/schema";
 import { hashPassword } from "@/utils/passwords";
 import { updateUserSchema } from "@/modules/users/schema/user.schema";
-import { refreshSchema, registerSchema } from "../schema/authentication.schema";
+import { refreshSchema, registerSchema } from "@/modules/authentication/schema/authentication.schema";
 
 const PAYLOAD = {
   email: "jane@example.com",
@@ -100,7 +100,7 @@ describe("Validation of the registration", () => {
 
       const response = await request(server).post("/api/auth/login").send({ email: "long@example.com", password: longPassword });
 
-      expect(response.status).toBe(201);
+      expect(response.status).toBe(200);
     });
   });
 

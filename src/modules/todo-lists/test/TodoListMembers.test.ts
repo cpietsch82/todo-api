@@ -1,13 +1,13 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { todos, type User } from "@/db/schema";
-import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@modules/todo-lists/schema/todo-list.schema";
-import { TodoListAPI } from "@modules/todo-lists/TodoListAPI";
-import { TodoListService } from "@modules/todo-lists/TodoListService";
+import { todoListMembers, todoLists, type MemberRole, type TodoList } from "@/modules/todo-lists/schema/todo-list.schema";
+import { TodoListAPI } from "@/modules/todo-lists/TodoListAPI";
+import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { createAuthHeader, generateTodo, generateUser } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 
@@ -129,7 +129,7 @@ describe("Members of a todo list", () => {
       const response = await changeRole("admin", owner.userId, "viewer");
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The owner has no member role");
+      expect(response.body.message).toBe("The owner has no member role");
     });
 
     it("should answer 404 for a member of another list", async () => {
@@ -139,7 +139,7 @@ describe("Members of a todo list", () => {
       const response = await changeRole("owner", removed.userId, "editor");
 
       expect(response.status).toBe(404);
-      expect(response.text).toBe("Member not found");
+      expect(response.body.message).toBe("Member not found");
       expect((await memberRow(otherList.listId, removed.userId)).role).toBe("viewer");
     });
 
@@ -209,7 +209,7 @@ describe("Members of a todo list", () => {
         const response = await remove(actor, owner.userId);
 
         expect(response.status).toBe(409);
-        expect(response.text).toBe("The owner cannot leave the list, transfer it first");
+        expect(response.body.message).toBe("The owner cannot leave the list, transfer it first");
       }
       expect((await db.select().from(todoLists).where(eq(todoLists.listId, list.listId)))[0].ownerId).toBe(owner.userId);
     });
@@ -218,7 +218,7 @@ describe("Members of a todo list", () => {
       const response = await remove("owner", stranger.userId);
 
       expect(response.status).toBe(404);
-      expect(response.text).toBe("Member not found");
+      expect(response.body.message).toBe("Member not found");
     });
 
     it("should need todo-lists:share to remove others", async () => {
@@ -237,7 +237,7 @@ describe("Members of a todo list", () => {
       const response = await remove("stranger", viewer.userId);
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("The list changed meanwhile, please try again");
+      expect(response.body.message).toBe("The list changed meanwhile, please try again");
       expect(await memberRow(list.listId, viewer.userId)).toBeDefined();
     });
   });

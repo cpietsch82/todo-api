@@ -1,8 +1,8 @@
-import { BaseModule } from "../core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { users, type User } from "@/modules/users/schema/user.schema";
 import { AuthorizationService, type RoleDefinition } from "@/modules/authorization/AuthorizationService";
 import type { AuthorizationClaims, Permission, RoleName } from "@/modules/authorization/permissions";
-import { UserService } from "../users/UserService";
+import { UserService } from "@/modules/users/UserService";
 
 /** A user as the admin area shows it: the profile plus the roles and the permissions that follow from them. */
 export interface AdminUser {
@@ -44,8 +44,8 @@ function toAdminUser(user: User, claims: AuthorizationClaims | undefined): Admin
  * AuthorizationService, which is injected.
  */
 export class AdminService extends BaseModule {
-  protected authorizationService: AuthorizationService;
-  protected userService: UserService;
+  private readonly authorizationService: AuthorizationService;
+  private readonly userService: UserService;
 
   constructor() {
     super("admin.service", "Business logic for administrative tasks");

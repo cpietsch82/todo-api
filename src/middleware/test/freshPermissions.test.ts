@@ -1,12 +1,12 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { NextFunction, Request, Response } from "express";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { userRoles } from "@modules/authorization/schema/authorization.schema";
-import AuthorizationService from "@modules/authorization/AuthorizationService";
-import { DOCKER_PERMISSIONS, getPermissionsForRoles, type Permission } from "@modules/authorization/permissions";
+import { userRoles } from "@/modules/authorization/schema/authorization.schema";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
+import { DOCKER_PERMISSIONS, getPermissionsForRoles, type Permission } from "@/modules/authorization/permissions";
 import { requireAnyFreshPermission, requireFreshPermissions } from "@/middleware/permissions";
 import { generateUser } from "@tests/test.helpers";
 import type { User } from "@/db/schema";

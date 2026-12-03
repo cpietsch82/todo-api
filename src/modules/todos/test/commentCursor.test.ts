@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decodeCommentCursor, encodeCommentCursor } from "../commentCursor";
+import { decodeCommentCursor, encodeCommentCursor } from "@/modules/todos/commentCursor";
 
 describe("commentCursor", () => {
   it("should round-trip a cursor with microseconds", () => {

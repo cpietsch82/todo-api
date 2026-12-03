@@ -1,24 +1,24 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
-import ContainerService, { STATUS_STALE_AFTER_MS } from "@modules/admin/ContainerService";
-import { containerLogRequests, containerStatus } from "@modules/admin/schema/container.schema";
-import { ContainerReporter } from "@modules/updater/ContainerReporter";
-import { DockerCompose } from "@modules/updater/DockerCompose";
-import { FakeDocker } from "@modules/updater/test/FakeDocker";
+import ContainerService, { STATUS_STALE_AFTER_MS } from "@/modules/admin/ContainerService";
+import { containerLogRequests, containerStatus } from "@/modules/admin/schema/container.schema";
+import { ContainerReporter } from "@/modules/updater/ContainerReporter";
+import { DockerCompose } from "@/modules/updater/DockerCompose";
+import { FakeDocker } from "@/modules/updater/test/FakeDocker";
 import request from "supertest";
 import type { Server } from "node:http";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { AdminAPI } from "@modules/admin/AdminAPI";
-import DeploymentService from "@modules/admin/DeploymentService";
-import { deployments } from "@modules/admin/schema/deployment.schema";
-import { VersionService } from "@modules/express/VersionService";
-import AuthorizationService from "@modules/authorization/AuthorizationService";
-import { permissions, rolePermissions, roles, userRoles } from "@modules/authorization/schema/authorization.schema";
+import { AdminAPI } from "@/modules/admin/AdminAPI";
+import DeploymentService from "@/modules/admin/DeploymentService";
+import { deployments } from "@/modules/admin/schema/deployment.schema";
+import { APIVersionService } from "@/modules/express/APIVersionService";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
+import { permissions, rolePermissions, roles, userRoles } from "@/modules/authorization/schema/authorization.schema";
 import { createAuthHeader, generateUser, NON_EXISTENT_UUID, UUID_REGEX } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import type { User } from "@/db/schema";
-import type { UserRole } from "@modules/authorization/permissions";
+import type { UserRole } from "@/modules/authorization/permissions";
 
 describe("AdminAPI", () => {
   const authorizationService = resolveModule(AuthorizationService);
@@ -96,7 +96,7 @@ describe("AdminAPI", () => {
       const response = await request(server).get("/api/admin/version").set(await loginAs(testUser, ["user", "deployer"]));
 
       expect(response.status).toBe(200);
-      expect(response.body).toEqual(resolveModule(VersionService).getVersionInfo());
+      expect(response.body).toEqual(resolveModule(APIVersionService).getVersionInfo());
     });
 
     it("should reject an admin without the role deployer", async () => {
@@ -104,7 +104,7 @@ describe("AdminAPI", () => {
 
       expect(response.status).toBe(403);
       // the client does not learn which permission is missing
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
     });
   });
 
@@ -163,7 +163,7 @@ describe("AdminAPI", () => {
       const response = await request(server).post("/api/admin/deployments/deploy").set(authHeader).send({ tag: "0.0.2" });
 
       expect(response.status).toBe(409);
-      expect(response.text).toBe("Another docker operation is still queued or running");
+      expect(response.body.message).toBe("Another docker operation is still queued or running");
     });
 
     it("should take a revoked role deployer into account with the next request", async () => {
@@ -211,7 +211,7 @@ describe("AdminAPI", () => {
       const response = await request(server).post(`/api/admin/deployments/${action}`).set(authHeader).send(body);
 
       expect(response.status).toBe(403);
-      expect(response.text).toBe("Insufficient Permissions!");
+      expect(response.body.message).toBe("Insufficient Permissions!");
     });
 
     it("should let a user with the status permission only read", async () => {
@@ -266,6 +266,13 @@ describe("AdminAPI", () => {
         .set(await loginAs(testUser, ["user", "deployer"]));
 
       expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({ message: "Query validation error", errors: [{ path: "limit" }] });
+    });
+
+    it("should validate the limit before the permission", async () => {
+      const response = await request(server).get("/api/admin/deployments?limit=abc").set(await loginAs(testUser, ["admin"]));
+
+      expect(response.status).toBe(400);
     });
 
     it("should reject an admin without the role deployer", async () => {
@@ -310,8 +317,18 @@ describe("AdminAPI", () => {
       expect(response.status).toBe(400);
     });
 
-    it("should check the permission before the id, so nothing is told to others", async () => {
-      const response = await request(server).get("/api/admin/deployments/not-a-uuid").set(await loginAs(testUser, ["admin"]));
+    it("should validate the id before the permission, but tell an admin without the permission nothing about operations", async () => {
+      const headers = await loginAs(testUser, ["admin"]);
+
+      const malformed = await request(server).get("/api/admin/deployments/not-a-uuid").set(headers);
+      const unknown = await request(server).get(`/api/admin/deployments/${NON_EXISTENT_UUID}`).set(headers);
+
+      expect(malformed.status).toBe(400);
+      expect(unknown.status).toBe(403);
+    });
+
+    it("should refuse users outside the admin area before validating anything", async () => {
+      const response = await request(server).get("/api/admin/deployments/not-a-uuid").set(await loginAs(testUser, ["user"]));
 
       expect(response.status).toBe(403);
     });
@@ -445,7 +462,7 @@ describe("AdminAPI", () => {
           .set(await loginAs(testUser, ["user", "deployer"]));
 
         expect(response.status).toBe(504);
-        expect(response.text).toBe("The updater did not answer in time");
+        expect(response.body.message).toBe("The updater did not answer in time");
       });
 
       it("should answer 502 with the reason when docker could not read the logs", async () => {
@@ -457,7 +474,7 @@ describe("AdminAPI", () => {
           .set(await loginAs(testUser, ["user", "deployer"]));
 
         expect(response.status).toBe(502);
-        expect(response.text).toContain("no such service: postgres");
+        expect(response.body.message).toContain("no such service: postgres");
       });
 
       it("should answer 503 when the updater does not report the containers", async () => {
@@ -491,13 +508,31 @@ describe("AdminAPI", () => {
         expect(response.status).toBe(400);
       });
 
+      it("should name the tail in the answer and not ask the updater for an invalid one", async () => {
+        const response = await request(server)
+          .get("/api/admin/containers/postgres/logs?tail=all")
+          .set(await loginAs(testUser, ["user", "deployer"]));
+
+        expect(response.status).toBe(400);
+        expect(response.body).toMatchObject({ message: "Query validation error", errors: [{ path: "tail" }] });
+        expect(await db.select().from(containerLogRequests)).toHaveLength(0);
+      });
+
+      it("should validate the tail before the permission", async () => {
+        await authorizationService.assignRoleToUser(testUser.userId, "observer");
+
+        const response = await request(server).get("/api/admin/containers/postgres/logs?tail=0").set(await createAuthHeader(testUser));
+
+        expect(response.status).toBe(400);
+      });
+
       it("should require the logs permission, the status permission is not enough", async () => {
         await authorizationService.assignRoleToUser(testUser.userId, "observer");
 
         const response = await request(server).get("/api/admin/containers/postgres/logs").set(await createAuthHeader(testUser));
 
         expect(response.status).toBe(403);
-        expect(response.text).toBe("Insufficient Permissions!");
+        expect(response.body.message).toBe("Insufficient Permissions!");
       });
     });
   });

@@ -1,8 +1,8 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import { TodoAPI } from "@modules/todos/TodoAPI";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
 import { User } from "@/db/schema";
 
 import { createAuthHeader, generateTodo, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
@@ -87,6 +87,17 @@ describe("TodoAPI", () => {
       expect(response.status).toBe(400);
       expect(response.body.status).toBe("error");
       expect(response.body.message).toBe("Body validation error");
+    });
+
+    it("should answer an invalid id in the same format as an invalid body", async () => {
+      const response = await request(server).get("/api/todos/not-a-uuid").set(await createAuthHeader(testUser));
+
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({
+        status: "error",
+        message: "Params validation error",
+        errors: [{ path: "todoId" }],
+      });
     });
   });
 
@@ -182,7 +193,7 @@ describe("TodoAPI", () => {
           }
         });
 
-      expect(successfulPatchResponse.status).toBe(201);
+      expect(successfulPatchResponse.status).toBe(200);
       expect(successfulPatchResponse.body.status).toBe("finished");
 
       const invalidPatchResponse = await request(server)

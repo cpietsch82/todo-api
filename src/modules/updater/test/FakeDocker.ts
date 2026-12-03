@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { CommandOptions, CommandResult, CommandRunner } from "../CommandRunner";
+import type { CommandOptions, CommandResult, CommandRunner } from "@/modules/updater/CommandRunner";
 
 export interface RecordedCall {
   args: string[];

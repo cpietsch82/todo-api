@@ -1,24 +1,23 @@
 import express from "express";
 import type { NextFunction, Request, Response, Express, Router, RequestHandler } from "express";
-import { BaseModule } from "@modules/core/BaseModule";
+import { BaseModule } from "@/modules/core/BaseModule";
 import env from "../../../env";
-import http from "http";
+import http, { STATUS_CODES } from "http";
 import helmet from "helmet";
 import cors from "cors";
 import { createApiRateLimiter } from "@/middleware/rateLimit";
 import compression from "compression";
 import { randomUUID } from "crypto";
-import { httpLogger } from "@/middleware/httpLogger";
+import { httpLogger, requestLogContext } from "@/middleware/httpLogger";
 import { createAuthMiddleware } from "@/middleware/authenticateToken";
-import { additionalRequestDetailsForTesting } from "@/middleware/additionalRequestDetailsForTesting";
 import { globalErrorHandler } from "@/middleware/globalErrorHandler";
-import TokenService from "../authentication/TokenService";
+import AuthenticationTokenService from "@/modules/authentication/AuthenticationTokenService";
 import { requireAuthentication } from "@/middleware/permissions";
-// import https from "https";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { VersionService } from "./VersionService";
+import { APIVersionService } from "./APIVersionService";
 import { INSUFFICIENT_PERMISSIONS_MESSAGE } from "@/utils/HttpError";
+import { errorResponseBody } from "@/utils/errorResponse";
 
 // Extend Express's Response type to include custom response methods
 declare global {
@@ -31,14 +30,6 @@ declare global {
       respondConflict: (message?: string, returnMessage?: boolean) => Response;
       respondTooManyRequests: (message?: string, returnMessage?: boolean) => Response;
       respondInternalServerError: (message?: string, returnMessage?: boolean) => Response;
-      respondMissingParameter: (param: string, status?: number, returnMessage?: boolean) => Response;
-      respondMissingBody: (status?: number, returnMessage?: boolean) => Response;
-      respondInvalidParameter: (
-        param: string,
-        explanation?: string,
-        status?: number,
-        returnMessage?: boolean,
-      ) => Response;
       respondServiceUnavailable: (message: string, status?: number, returnMessage?: boolean) => Response;
       respondOkNoContent: () => Response;
       respondNotFound: (message?: string) => Response;
@@ -49,10 +40,6 @@ declare global {
 // maximum size of a request body, bigger bodies are answered with 413
 export const BODY_LIMIT = "100kb";
 
-/**
- * Tells express how many reverse proxies are in front of the API, so `req.ip` (and with it the rate limit)
- * uses the client IP from X-Forwarded-For. Never use `true` here: then the header can be forged by any client.
- */
 /**
  * The origins of ALLOWED_ORIGINS (comma separated, spaces and empty entries ignored). Without any, no foreign origin
  * may call the api from a browser; the own frontend uses the same origin and needs none. A wildcard is not supported:
@@ -65,6 +52,10 @@ export function parseAllowedOrigins(value: string): string[] {
     .filter((origin) => origin.length > 0);
 }
 
+/**
+ * Tells express how many reverse proxies are in front of the API, so `req.ip` (and with it the rate limit)
+ * uses the client IP from X-Forwarded-For. Never use `true` here: then the header can be forged by any client.
+ */
 export function configureTrustProxy(app: Express, trustedProxies: number): void {
   app.set("trust proxy", trustedProxies > 0 ? trustedProxies : false);
 }
@@ -76,7 +67,6 @@ export type AsyncRequestHandler = (req: Request, res: Response, next: NextFuncti
 export type RouteHandler = RequestHandler | AsyncRequestHandler | Array<RequestHandler | AsyncRequestHandler>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ParamHandler = (req: Request, res: Response, next: NextFunction, name: string) => Promise<any> | any;
-// export type UnhandledRequestError = (err: Error, req: Request, res: Response, next: NextFunction) => Promise<any> | any;
 
 export interface SubRouter {
   route: (...paths: string[]) => SubRouter;
@@ -109,47 +99,17 @@ export type TypedRequest<TParams = any, TBody = any, TQuery = any> = Omit<Reques
   query: TQuery;
 };
 
-// // ✅ Authenticated Request (with User)
-// export interface AuthenticatedRequest extends Request {
-//   user: JwtPayload; // User is not optional (because it's authenticated)
-// }
+export class ExpressService extends BaseModule {
+  private readonly app: Express;
 
-// // ✅ Authenticated + Typed Body
-// export type AuthenticatedRequestBody<TBody> = Omit<AuthenticatedRequest, "body"> & {
-//   body: TBody;
-// };
-
-// // ✅ Authenticated + Typed Params
-// export type AuthenticatedRequestParams<TParams> = Omit<AuthenticatedRequest, "params"> & {
-//   params: TParams;
-// };
-
-// // ✅ Authenticated + Typed Body + Params + Query (complete)
-// export type AuthenticatedTypedRequest<TParams = any, TBody = any, TQuery = any> = Omit<
-//   AuthenticatedRequest,
-//   "params" | "body" | "query"
-// > & {
-//   params: TParams;
-//   body: TBody;
-//   query: TQuery;
-//   user: JwtPayload;
-// };
-
-export class ExpressAPI extends BaseModule {
-  private app: Express;
-
-  protected router: Router;
-  protected preAuthRouter: Router;
-  protected server: http.Server | null = null;
-  protected tokenService: TokenService;
-  protected versionService: VersionService;
-
-  static makeRequestLabel(req: Request) {
-    return `${req.method ?? "request"} on ${req.originalUrl}`;
-  }
+  private readonly router: Router;
+  private readonly preAuthRouter: Router;
+  private server: http.Server | null = null;
+  private readonly authenticationTokenService: AuthenticationTokenService;
+  private readonly apiVersionService: APIVersionService;
 
   constructor() {
-    super("express.api", "Module for Express API Configuration");
+    super("express.service", "Service for the express configuration and the http server of the API");
 
     this.app = express();
     this.app.use(this.addResponseHandler.bind(this));
@@ -157,8 +117,8 @@ export class ExpressAPI extends BaseModule {
     this.router = express.Router();
     this.preAuthRouter = express.Router();
 
-    this.tokenService = this.dependsOn(TokenService);
-    this.versionService = this.dependsOn(VersionService);
+    this.authenticationTokenService = this.dependsOn(AuthenticationTokenService);
+    this.apiVersionService = this.dependsOn(APIVersionService);
 
     this.setupMiddleware();
   }
@@ -181,12 +141,11 @@ export class ExpressAPI extends BaseModule {
         allowedHeaders: ["Content-Type", "Authorization", "X-Auth-Transport"],
       }),
     );
-    // request ID for tracing
+    // request ID for tracing: sent as X-Request-ID header and logged as reqId (see requestLogContext)
     this.app.use((req: Request, res: Response, next: NextFunction) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (req as any).id = randomUUID();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      res.setHeader("X-Request-ID", (req as any).id);
+      const requestId = randomUUID();
+      req.id = requestId;
+      res.setHeader("X-Request-ID", requestId);
       next();
     });
     // request logging (before the rate limit, so rejected requests are logged as well)
@@ -203,24 +162,23 @@ export class ExpressAPI extends BaseModule {
     // body parsing, only json is accepted
     this.app.use(express.json({ limit: BODY_LIMIT }));
 
-    const authenticate = createAuthMiddleware(this.tokenService);
+    const authenticate = createAuthMiddleware(this.authenticationTokenService);
     this.router.use(authenticate);
     this.router.use(this.preAuthRouter);
     this.router.use(requireAuthentication());
     // errors of the authentication and of the public routes (auth, health, version); the routes of the modules are
     // added to the router later, their errors go on to the error handler of the app below
     this.router.use(globalErrorHandler("Unhandled error in a public route or the authentication"));
-    this.router.use(additionalRequestDetailsForTesting);
 
     // use api sub route per default
     this.app.use("/api", this.router);
 
     // api version check
     this.preAuthRouter.get("/version", async (_req: Request, res: Response) => {
-      const versionInfo = this.versionService.getVersionInfo()
+      const versionInfo = this.apiVersionService.getVersionInfo();
 
-      res.json(versionInfo)
-    })
+      res.json(versionInfo);
+    });
 
     // api health check
     this.preAuthRouter.get("/health", async (_req: Request, res: Response) => {
@@ -246,24 +204,12 @@ export class ExpressAPI extends BaseModule {
 
     // 404 Handler
     this.app.use((req: Request, res: Response) => {
-      this.logger.warn({ path: req.path, method: req.method }, "Route not found");
+      this.logger.warn(requestLogContext(req), "Route not found");
       res.respondNotFound(`Route ${req.path} not found.`);
     });
 
     this.app.use(globalErrorHandler("Unhandled error"));
   }
-
-  // for later https availability
-  /**
-   * @returns an option object to configure the server's TLSSecureContext or so from {@link #credentials}
-   */
-  // buildSecureContextOptions() {
-  //   this.console.info("loaded certificate is valid until", this.credentials.certificateChain[0].validity.notAfter);
-  //   return {
-  //     key: pki.privateKeyToPem(this.credentials.privateKey),
-  //     cert: this.credentials.certificateChain.map((cert) => pki.certificateToPem(cert)).join(""),
-  //   };
-  // }
 
   /**
    * Added predefined response handlers to the response object from express
@@ -280,7 +226,7 @@ export class ExpressAPI extends BaseModule {
 
       if (message !== INSUFFICIENT_PERMISSIONS_MESSAGE) {
         this.logger.warn(
-          { reason: message, userId: req.user?.id, path: req.baseUrl + req.path, method: req.method },
+          { ...requestLogContext(req), reason: message, userId: req.user?.id },
           "Access denied",
         );
       }
@@ -294,20 +240,10 @@ export class ExpressAPI extends BaseModule {
       res.respondError(message, 429, returnMessage);
     res.respondInternalServerError = (message = "Internal Server Error", returnMessage = true) =>
       res.respondError(message, 500, returnMessage);
-    res.respondMissingParameter = (param, status = 400, returnMessage = true) =>
-      res.respondError(`missing parameter ${param}`, status, returnMessage);
-    res.respondMissingBody = (status = 400, returnMessage = true) =>
-      res.respondError("missing body", status, returnMessage);
-    res.respondInvalidParameter = (param, explanation = undefined, status = 400, returnMessage = true) => {
-      let message = `parameter ${param} has invalid value`;
-      if (explanation) message += `: ${explanation}`;
-      return res.respondError(message, status, returnMessage);
-    };
     res.respondServiceUnavailable = (message, status = 503, returnMessage = true) =>
       res.respondError(message, status, returnMessage);
     res.respondOkNoContent = () => res.status(204).end();
-    res.respondNotFound = (message = "Not found.") => res.status(404).send(message);
-    // res.betterRespondNotFound = (message = "Not found.") => res.status(410).send(message)
+    res.respondNotFound = (message = "Not found.") => res.respondError(message, 404, true);
     return next();
   }
 
@@ -316,9 +252,10 @@ export class ExpressAPI extends BaseModule {
       throw new Error(
         "don't mix up your parameters please (this is otherwise reported as an express deprecation warning, which is hard to locate the origin)!",
       );
-    res.status(status);
-    if (returnMessage) res.send(message);
-    return res.end();
+    // every error is answered as JSON (ErrorResponseBody); without returnMessage the message stays internal and only
+    // the general text of the status is sent
+    const publicMessage = returnMessage ? message : (STATUS_CODES[status] ?? "Error");
+    return res.status(status).json(errorResponseBody(publicMessage));
   }
 
   // helper method for typesafe apply calls
@@ -334,11 +271,11 @@ export class ExpressAPI extends BaseModule {
     (parentRouter.use as (...args: unknown[]) => Router).apply(parentRouter, args);
   }
 
-  public preAuthRoute(...paths: string[]): SubRouter {
+  preAuthRoute(...paths: string[]): SubRouter {
     return this.route(this.preAuthRouter, ...paths);
   }
 
-  public route(parentRouter: Router | string, ...paths: string[]): SubRouter {
+  route(parentRouter: Router | string, ...paths: string[]): SubRouter {
     let actualParentRouter: Router;
     let actualPaths: string[];
 
@@ -389,7 +326,7 @@ export class ExpressAPI extends BaseModule {
     };
   }
 
-  public listen(port: number = env.PORT, callback?: () => void): http.Server {
+  listen(port: number = env.PORT, callback?: () => void): http.Server {
     // the router is already mounted under /api (setupMiddleware); mounting it here again would serve every route
     // without the prefix (and without the api rate limit) as soon as the 404 handler moved behind it
     this.server = http.createServer(this.app);
@@ -402,7 +339,7 @@ export class ExpressAPI extends BaseModule {
     return this.server;
   }
 
-  public async close(): Promise<void> {
+  async close(): Promise<void> {
     if (!this.server) throw new Error("Server was not started yet");
 
     return new Promise((resolve, reject) => {
@@ -418,17 +355,17 @@ export class ExpressAPI extends BaseModule {
     });
   }
 
-  public getServer(): http.Server | null {
+  getServer(): http.Server | null {
     return this.server;
   }
 
-  public getApp(): Express {
+  getApp(): Express {
     return this.app;
   }
 
-  public getRouter(): Router {
+  getRouter(): Router {
     return this.router;
   }
 }
 
-export default ExpressAPI;
+export default ExpressService;

@@ -1,12 +1,12 @@
 import { comparePasswords, hashPassword } from "@/utils/passwords";
-import { BaseModule } from "../core/BaseModule";
-import { users } from "../users/schema/user.schema";
+import { BaseModule } from "@/modules/core/BaseModule";
+import { users } from "@/modules/users/schema/user.schema";
 import { db } from "@/db";
 import { authentications } from "./schema/authentication.schema";
 import { eq } from "drizzle-orm";
-import TokenService from "./TokenService";
-import { buildJwtClaims } from "../authorization/permissions";
-import AuthorizationService from "../authorization/AuthorizationService";
+import AuthenticationTokenService from "./AuthenticationTokenService";
+import { buildJwtClaims } from "@/modules/authorization/permissions";
+import AuthorizationService from "@/modules/authorization/AuthorizationService";
 import { HttpError } from "@/utils/HttpError";
 import { isUniqueViolation } from "@/utils/dbErrors";
 import crypto from "node:crypto";
@@ -18,13 +18,13 @@ let dummyPasswordHash: Promise<string> | undefined;
 const getDummyPasswordHash = () => (dummyPasswordHash ??= hashPassword(crypto.randomBytes(32).toString("hex")));
 
 export class AuthenticationService extends BaseModule {
-  protected tokenService: TokenService;
-  protected authorizationService: AuthorizationService;
+  private readonly authenticationTokenService: AuthenticationTokenService;
+  private readonly authorizationService: AuthorizationService;
 
   constructor() {
     super("authentication.service", "Business logic for User authentication management");
 
-    this.tokenService = this.dependsOn(TokenService);
+    this.authenticationTokenService = this.dependsOn(AuthenticationTokenService);
     this.authorizationService = this.dependsOn(AuthorizationService);
   }
 
@@ -64,7 +64,7 @@ export class AuthenticationService extends BaseModule {
       });
 
     const authorization = await this.authorizationService.getAuthorizationForUser(user.userId);
-    const tokenPair = await this.tokenService.generateTokenPair(buildJwtClaims(user, authorization));
+    const tokenPair = await this.authenticationTokenService.generateTokenPair(buildJwtClaims(user, authorization));
 
     const result = {
       user: {
@@ -93,14 +93,14 @@ export class AuthenticationService extends BaseModule {
     const isValidatedPassword = await comparePasswords(password, authentication?.password ?? (await getDummyPasswordHash()));
     if (!user || !authentication || !isValidatedPassword) throw HttpError.unauthorized("Invalid credentials");
     const authorization = await this.authorizationService.getAuthorizationForUser(user.userId);
-    const tokenPair = await this.tokenService.generateTokenPair(buildJwtClaims(user, authorization));
+    const tokenPair = await this.authenticationTokenService.generateTokenPair(buildJwtClaims(user, authorization));
 
     return tokenPair;
   }
 
   async rotateRefreshToken(incomingToken: string) {
     try {
-      const { tokenPair } = await this.tokenService.rotateRefreshToken(incomingToken);
+      const { tokenPair } = await this.authenticationTokenService.rotateRefreshToken(incomingToken);
 
       return tokenPair;
     } catch (error) {
@@ -114,7 +114,7 @@ export class AuthenticationService extends BaseModule {
   }
 
   async revokeRefreshToken(incomingToken: string) {
-    await this.tokenService.revokeRefreshToken(incomingToken);
+    await this.authenticationTokenService.revokeRefreshToken(incomingToken);
   }
 }
 

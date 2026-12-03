@@ -1,19 +1,19 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import request from "supertest";
 import type { Server } from "node:http";
-import { UserAPI } from "@modules/users/UserAPI";
-import UserService from "@modules/users/UserService";
+import { UserAPI } from "@/modules/users/UserAPI";
+import UserService from "@/modules/users/UserService";
 import { User, users } from "@/db/schema";
 import { createAuthHeader, generateTodo, generateTodoComment, generateUser, NON_EXISTENT_UUID } from "@tests/test.helpers";
 import { getTestServer } from "@tests/integration.setup";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { TodoAPI } from "@modules/todos/TodoAPI";
-import { TodoCommentAPI } from "@modules/todos/TodoCommentAPI";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
-import { todoListMembers, todoLists } from "@modules/todo-lists/schema/todo-list.schema";
-import { CommentEventsService } from "@modules/todos/CommentEventsService";
-import { resolveModule } from "@modules/core/resolveModule";
+import { TodoAPI } from "@/modules/todos/TodoAPI";
+import { TodoCommentAPI } from "@/modules/todos/TodoCommentAPI";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
+import { todoListMembers, todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
+import { CommentEventsService } from "@/modules/todos/CommentEventsService";
+import { resolveModule } from "@/modules/core/resolveModule";
 
 describe("UserAPI", () => {
   let server: Server;

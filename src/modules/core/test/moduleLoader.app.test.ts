@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import request from "supertest";
-import { findModuleFiles, loadModules } from "@modules/core/moduleLoader";
+import { findModuleFiles, loadModules } from "@/modules/core/moduleLoader";
 import { getTestServer } from "@tests/integration.setup";
 import { createAuthHeader, generateUser } from "@tests/test.helpers";
 
@@ -19,7 +19,7 @@ describe("moduleLoader in the app", () => {
   it("should start the app through the loader before it takes the express module", () => {
     const index = readFileSync("src/index.ts", "utf8");
     const loader = index.indexOf("loadModules(findModuleFiles()");
-    const express = index.indexOf("resolveModule(ExpressAPI)");
+    const express = index.indexOf("resolveModule(ExpressService)");
     expect(loader).toBeGreaterThan(-1);
     expect(express).toBeGreaterThan(loader);
     expect(index).not.toMatch(/new \w+(API|Service)\(\)/);

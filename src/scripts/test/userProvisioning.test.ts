@@ -1,11 +1,11 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, vi } from "vitest";
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import AuthenticationService from "@modules/authentication/AuthenticationService";
+import AuthenticationService from "@/modules/authentication/AuthenticationService";
 import {
   parseCreateUserArgs,
   promptHidden,

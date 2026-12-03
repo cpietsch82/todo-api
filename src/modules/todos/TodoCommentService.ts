@@ -1,5 +1,5 @@
-import { db } from "@/db";
-import { BaseModule } from "../core/BaseModule";
+import { db, type DbExecutor, type DbTransaction } from "@/db";
+import { BaseModule } from "@/modules/core/BaseModule";
 import { NewTodoComment, TodoComment, todoCommentMentions, todoComments, UpdateTodoComment } from "./schema/todo.comment.schema";
 import { type Todo, todos } from "./schema/todo.schema";
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
@@ -7,27 +7,25 @@ import { users } from "@/modules/users/schema/user.schema";
 import { type CommentCursor, encodeCommentCursor } from "./commentCursor";
 import { hasPermission } from "@/modules/authorization/permissions";
 import type { AccessingUser } from "./TodoService";
-import { TodoListService, type DbTransaction } from "@/modules/todo-lists/TodoListService";
+import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { getPgConstraintName, isForeignKeyViolation, withRetryOnDeadlock } from "@/utils/dbErrors";
+import { HttpError } from "@/utils/HttpError";
 import { todoListMembers, todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
 import { extractMentionIds } from "./commentMentions";
 import { CommentEventsService, type CommentEvent } from "./CommentEventsService";
 
-/** reads run on the pool or inside a transaction */
-type DbExecutor = typeof db | DbTransaction;
-
 /** the parent of a reply does not exist, belongs to another todo or is deleted */
-export class InvalidParentCommentError extends Error {
+export class InvalidParentCommentError extends HttpError {
   constructor() {
-    super("Invalid parent comment");
+    super(400, "Invalid parent comment");
     this.name = "InvalidParentCommentError";
   }
 }
 
 /** a mentioned user is neither owner nor member of the list of the todo, or the todo is in no list */
-export class InvalidMentionError extends Error {
+export class InvalidMentionError extends HttpError {
   constructor() {
-    super("Invalid mention");
+    super(400, "Invalid mention");
     this.name = "InvalidMentionError";
   }
 }
@@ -44,9 +42,9 @@ export function mapMentionForeignKeyError(error: unknown): never {
 }
 
 /** the comment to remove does not exist (anymore), or is already a placeholder where only a whole thread may go */
-export class CommentNotFoundError extends Error {
+export class CommentNotFoundError extends HttpError {
   constructor() {
-    super("Comment not found");
+    super(404, "Comment not found");
     this.name = "CommentNotFoundError";
   }
 }
@@ -104,17 +102,13 @@ interface PageParams {
 }
 
 export class TodoCommentService extends BaseModule {
-  protected todoListService: TodoListService;
-  protected commentEvents: CommentEventsService;
+  private readonly todoListService: TodoListService;
+  private readonly commentEventsService: CommentEventsService;
 
   constructor() {
-    super("todoComment.service", "Business logic for Todo Comment management");
+    super("todo-comment.service", "Business logic for Todo Comment management");
     this.todoListService = this.dependsOn(TodoListService);
-    this.commentEvents = this.dependsOn(CommentEventsService);
-  }
-
-  async getAllTodoComments(): Promise<TodoComment[]> {
-    return db.select().from(todoComments).orderBy(desc(todoComments.createdAt));
+    this.commentEventsService = this.dependsOn(CommentEventsService);
   }
 
   async getAllTodoCommentsForUser(userId: string): Promise<TodoComment[]> {
@@ -519,10 +513,10 @@ export class TodoCommentService extends BaseModule {
    */
   private async announce(todoId: string, build: () => Promise<CommentEvent>): Promise<void> {
     try {
-      if (!this.commentEvents.hasStreams(todoId)) return;
-      await this.commentEvents.publish(todoId, await build());
+      if (!this.commentEventsService.hasStreams(todoId)) return;
+      await this.commentEventsService.publish(todoId, await build());
     } catch (error) {
-      console.error("comment events: announcing a change failed", error);
+      this.logger.error({ err: error, todoId }, "comment events: announcing a change failed");
     }
   }
 

@@ -1,12 +1,12 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeEach } from "vitest";
-import { TodoService } from "@modules/todos/TodoService";
-import { TodoCommentService } from "@modules/todos/TodoCommentService";
-import { getPermissionsForRole } from "@modules/authorization/permissions";
+import { TodoService } from "@/modules/todos/TodoService";
+import { TodoCommentService } from "@/modules/todos/TodoCommentService";
+import { getPermissionsForRole } from "@/modules/authorization/permissions";
 import { generateTodo, generateTodoComment, generateUser } from "@tests/test.helpers";
 import type { Todo, User } from "@/db/schema";
 import { db } from "@/db";
-import { todoComments } from "@modules/todos/schema/todo.comment.schema";
+import { todoComments } from "@/modules/todos/schema/todo.comment.schema";
 // registers the database cleanup hooks
 import "@tests/integration.setup";
 

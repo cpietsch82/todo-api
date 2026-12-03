@@ -1,9 +1,9 @@
-import { resolveModule } from "@modules/core/resolveModule";
+import { resolveModule } from "@/modules/core/resolveModule";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { containerLogRequests, containerStatus } from "@modules/admin/schema/container.schema";
-import ContainerService, { LOG_REQUEST_RETENTION_MS, STATUS_STALE_AFTER_MS } from "@modules/admin/ContainerService";
+import { containerLogRequests, containerStatus } from "@/modules/admin/schema/container.schema";
+import ContainerService, { LOG_REQUEST_RETENTION_MS, STATUS_STALE_AFTER_MS } from "@/modules/admin/ContainerService";
 import { generateUser } from "@tests/test.helpers";
 import type { User } from "@/db/schema";
 // registers the database cleanup hooks

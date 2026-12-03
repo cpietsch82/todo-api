@@ -1,5 +1,5 @@
 import { validateBody, validateParams, validateQuery } from "@/middleware/validate";
-import { APIModule } from "../core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import {
   type CommentPageQuery,
   commentPageQuerySchema,
@@ -13,14 +13,10 @@ import {
   updateTodoCommentSchema,
 } from "./schema/todo.comment.schema";
 import { typedHandler } from "@/utils/typedHandler";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "../express/Express";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/ExpressService";
 import type { Request, Response } from "express";
-import {
-  CommentNotFoundError,
-  InvalidMentionError,
-  InvalidParentCommentError,
-  TodoCommentService,
-} from "./TodoCommentService";
+import { TodoCommentService } from "./TodoCommentService";
+import { HttpError } from "@/utils/HttpError";
 import {
   requirePermissions,
   requireTodoAccess,
@@ -30,10 +26,10 @@ import {
 } from "@/middleware/permissions";
 
 export class TodoCommentAPI extends APIModule {
-  private todoCommentService: TodoCommentService;
+  private readonly todoCommentService: TodoCommentService;
 
   constructor() {
-    super("todoComment.api", "API Module for Todo Comment management", "/todo-comments");
+    super("todo-comment.api", "API Module for Todo Comment management", "/todo-comments");
 
     this.todoCommentService = this.dependsOn(TodoCommentService);
   }
@@ -46,9 +42,9 @@ export class TodoCommentAPI extends APIModule {
     this.router.get(
       "/:commentId/replies",
       validateParams(todoCommentByIdSchema),
+      validateQuery(commentPageQuerySchema),
       requirePermissions("todo-comments:read"),
       requireTodoCommentReadAccess(),
-      validateQuery(commentPageQuerySchema),
       typedHandler(this.getReplies.bind(this)),
     );
     this.router.get(
@@ -79,9 +75,9 @@ export class TodoCommentAPI extends APIModule {
     this.router.delete(
       "/:commentId",
       validateParams(todoCommentByIdSchema),
-      requirePermissions("todo-comments:delete"),
-      // before the access check, which depends on the scope
+      // the access check depends on the scope
       validateQuery(deleteCommentQuerySchema),
+      requirePermissions("todo-comments:delete"),
       // the author or the moderator of the discussion, a whole thread only the moderator
       requireTodoCommentDeleteAccess(),
       typedHandler(this.deleteTodoComment.bind(this)),
@@ -90,38 +86,33 @@ export class TodoCommentAPI extends APIModule {
 
   private async getAllTodoComments(req: Request, res: Response) {
     const todoComments = await this.todoCommentService.getAllTodoCommentsForUser(req.user!.id);
-    res.status(200).json(todoComments);
+    res.json(todoComments);
   }
 
   private async getTodoCommentById(req: TypedRequestParams<TodoCommentByIdParams>, res: Response) {
     const { commentId } = req.params;
     const todoComment = await this.todoCommentService.getTodoCommentById(commentId);
     // a removed comment is only a placeholder in its discussion, alone it is gone (its row still names the author)
-    if (!todoComment || todoComment.deletedAt) return res.respondNotFound();
-    res.status(200).json(todoComment);
+    if (!todoComment || todoComment.deletedAt) throw HttpError.notFound();
+    res.json(todoComment);
   }
 
   private async getReplies(req: TypedRequestParams<TodoCommentByIdParams>, res: Response) {
     const page = await this.todoCommentService.getRepliesPage(req.params.commentId, res.locals.query as CommentPageQuery);
-    res.status(200).json(page);
+    res.json(page);
   }
 
   private async createTodoComment(req: TypedRequestBody<CreateTodoCommentBody>, res: Response) {
     const { commentRecord } = req.body;
 
-    try {
-      const todoComment = await this.todoCommentService.createTodoComment({
-        ...commentRecord,
-        userId: req.user!.id,
-      });
-      // deleted right after it was written
-      if (!todoComment) return res.respondNotFound();
-      res.status(201).json(todoComment);
-    } catch (error) {
-      if (error instanceof InvalidParentCommentError) return res.respondBadRequest("Invalid parent comment", true);
-      if (error instanceof InvalidMentionError) return res.respondBadRequest("Invalid mention", true);
-      throw error;
-    }
+    // an invalid parent or mention is answered with 400 by the service (InvalidParentCommentError, InvalidMentionError)
+    const todoComment = await this.todoCommentService.createTodoComment({
+      ...commentRecord,
+      userId: req.user!.id,
+    });
+    // deleted right after it was written
+    if (!todoComment) throw HttpError.notFound();
+    res.status(201).json(todoComment);
   }
 
   private async updateTodoComment(req: TypedRequest<TodoCommentByIdParams, UpdateTodoCommentBody>, res: Response) {
@@ -129,34 +120,25 @@ export class TodoCommentAPI extends APIModule {
     const { updates } = req.body;
 
     const todoComment = await this.todoCommentService.getTodoCommentById(commentId);
-    if (!todoComment) return res.respondNotFound();
+    if (!todoComment) throw HttpError.notFound();
 
-    try {
-      const updatedTodoComment = await this.todoCommentService.updateTodoComment(commentId, updates);
-      // deleted (or turned into a placeholder) after the access check
-      if (!updatedTodoComment) return res.respondNotFound();
-      res.status(200).json(updatedTodoComment);
-    } catch (error) {
-      if (error instanceof InvalidMentionError) return res.respondBadRequest("Invalid mention", true);
-      throw error;
-    }
+    // an invalid mention is answered with 400 by the service (InvalidMentionError)
+    const updatedTodoComment = await this.todoCommentService.updateTodoComment(commentId, updates);
+    // deleted (or turned into a placeholder) after the access check
+    if (!updatedTodoComment) throw HttpError.notFound();
+    res.json(updatedTodoComment);
   }
 
   private async deleteTodoComment(req: TypedRequestParams<TodoCommentByIdParams>, res: Response) {
     const { commentId } = req.params;
     const { scope } = res.locals.query as DeleteCommentQuery;
 
-    try {
-      const removal =
-        scope === "branch"
-          ? await this.todoCommentService.removeBranch(commentId)
-          : await this.todoCommentService.removeComment(commentId);
-      res.status(200).json(removal);
-    } catch (error) {
-      // deleted by someone else after the access check
-      if (error instanceof CommentNotFoundError) return res.respondNotFound();
-      throw error;
-    }
+    // deleted by someone else after the access check: 404 by the service (CommentNotFoundError)
+    const removal =
+      scope === "branch"
+        ? await this.todoCommentService.removeBranch(commentId)
+        : await this.todoCommentService.removeComment(commentId);
+    res.json(removal);
   }
 }
 

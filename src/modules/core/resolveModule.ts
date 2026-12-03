@@ -1,4 +1,4 @@
-import type { BaseModule } from "@modules/core/BaseModule";
+import type { BaseModule } from "./BaseModule";
 
 export type ModuleClass<T extends BaseModule = BaseModule> = new () => T;
 

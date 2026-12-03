@@ -1,19 +1,21 @@
 import type { Request, Response } from "express";
-import { APIModule } from "../core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { AdminService } from "./AdminService";
 import { DeploymentService } from "./DeploymentService";
-import { VersionService } from "../express/VersionService";
+import { APIVersionService } from "@/modules/express/APIVersionService";
 import { requireAnyFreshPermission, requireFreshPermissions } from "@/middleware/permissions";
 import { createDockerOperationRateLimiter } from "@/middleware/rateLimit";
-import { validateBody, validateParams } from "@/middleware/validate";
+import { validateBody, validateParams, validateQuery } from "@/middleware/validate";
 import { DOCKER_PERMISSIONS, type DockerPermission } from "@/modules/authorization/permissions";
 import { typedHandler } from "@/utils/typedHandler";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "../express/Express";
+import { HttpError } from "@/utils/HttpError";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/ExpressService";
 import {
   AdminUserByIdParams,
   adminUserByIdSchema,
   UserRolesBody,
   userRolesSchema,
+  type ContainerLogsQuery,
   containerLogsQuerySchema,
   ContainerServiceParams,
   containerServiceSchema,
@@ -21,6 +23,7 @@ import {
   deploymentByIdSchema,
   DeploymentTagBody,
   deploymentTagSchema,
+  type ListDeploymentsQuery,
   listDeploymentsQuerySchema,
 } from "./schema/admin.schema";
 import { ContainerService } from "./ContainerService";
@@ -55,10 +58,10 @@ function toResponse(deployment: Deployment, { withOutput }: { withOutput: boolea
 }
 
 export class AdminAPI extends APIModule {
-  protected adminService: AdminService;
-  protected deploymentService: DeploymentService;
-  protected containerService: ContainerService;
-  protected versionService: VersionService;
+  private readonly adminService: AdminService;
+  private readonly deploymentService: DeploymentService;
+  private readonly containerService: ContainerService;
+  private readonly apiVersionService: APIVersionService;
 
   constructor() {
     super("admin.api", "API Module for administrative tasks", "/admin");
@@ -66,7 +69,7 @@ export class AdminAPI extends APIModule {
     this.adminService = this.dependsOn(AdminService);
     this.deploymentService = this.dependsOn(DeploymentService);
     this.containerService = this.dependsOn(ContainerService);
-    this.versionService = this.dependsOn(VersionService);
+    this.apiVersionService = this.dependsOn(APIVersionService);
   }
 
   protected initializeRoutes(): void {
@@ -81,19 +84,24 @@ export class AdminAPI extends APIModule {
     this.router.get("/roles", requireFreshPermissions("admin:all"), this.listRoles.bind(this));
     this.router.put(
       "/users/:userId/roles",
-      requireFreshPermissions("admin:all"),
       validateParams(adminUserByIdSchema),
+      requireFreshPermissions("admin:all"),
       validateBody(userRolesSchema),
       typedHandler(this.setUserRoles.bind(this)),
     );
 
     // ---- reading -------------------------------------------------------------
     this.router.get("/version", requireFreshPermissions("admin:docker:status"), this.getVersion.bind(this));
-    this.router.get("/deployments", requireFreshPermissions("admin:docker:status"), this.listDeployments.bind(this));
+    this.router.get(
+      "/deployments",
+      validateQuery(listDeploymentsQuerySchema),
+      requireFreshPermissions("admin:docker:status"),
+      this.listDeployments.bind(this),
+    );
     this.router.get(
       "/deployments/:deploymentId",
-      requireFreshPermissions("admin:docker:status"),
       validateParams(deploymentByIdSchema),
+      requireFreshPermissions("admin:docker:status"),
       typedHandler(this.getDeployment.bind(this)),
     );
 
@@ -101,8 +109,9 @@ export class AdminAPI extends APIModule {
     this.router.get("/containers", requireFreshPermissions("admin:docker:status"), this.getContainers.bind(this));
     this.router.get(
       "/containers/:service/logs",
-      requireFreshPermissions("admin:docker:logs"),
       validateParams(containerServiceSchema),
+      validateQuery(containerLogsQuerySchema),
+      requireFreshPermissions("admin:docker:logs"),
       typedHandler(this.getContainerLogs.bind(this)),
     );
 
@@ -152,20 +161,19 @@ export class AdminAPI extends APIModule {
    * Version of the running api. The version the updater has deployed comes with the deployments.
    */
   private async getVersion(_req: Request, res: Response) {
-    res.json(this.versionService.getVersionInfo());
+    res.json(this.apiVersionService.getVersionInfo());
   }
 
-  private async listDeployments(req: Request, res: Response) {
-    const query = listDeploymentsQuerySchema.safeParse(req.query);
-    if (!query.success) return res.respondInvalidParameter("limit", "must be a number between 1 and 100");
+  private async listDeployments(_req: Request, res: Response) {
+    const { limit } = res.locals.query as ListDeploymentsQuery;
 
-    const deployments = await this.deploymentService.listDeployments(query.data.limit);
+    const deployments = await this.deploymentService.listDeployments(limit);
     res.json(deployments.map((deployment) => toResponse(deployment, { withOutput: false })));
   }
 
   private async getDeployment(req: TypedRequestParams<DeploymentByIdParams>, res: Response) {
     const deployment = await this.deploymentService.getDeployment(req.params.deploymentId);
-    if (!deployment) return res.respondNotFound();
+    if (!deployment) throw HttpError.notFound();
 
     res.json(toResponse(deployment, { withOutput: true }));
   }
@@ -198,27 +206,25 @@ export class AdminAPI extends APIModule {
    * 504 when the updater did not answer in time.
    */
   private async getContainerLogs(req: TypedRequestParams<ContainerServiceParams>, res: Response) {
-    const query = containerLogsQuerySchema.safeParse(req.query);
-    if (!query.success) return res.respondInvalidParameter("tail", "must be a number between 1 and 1000");
-
+    const { tail } = res.locals.query as ContainerLogsQuery;
     const { service } = req.params;
     const { stale } = await this.containerService.getStatus();
-    if (stale) return res.respondServiceUnavailable("The updater does not report the containers, is it running?");
+    if (stale) throw HttpError.serviceUnavailable("The updater does not report the containers, is it running?");
     if (!(await this.containerService.isKnownService(service))) {
-      return res.respondNotFound(`There is no container of the service ${service}`);
+      throw HttpError.notFound(`There is no container of the service ${service}`);
     }
 
     const request = await this.containerService.requestLogs({
       service,
-      tail: query.data.tail,
+      tail,
       requestedBy: req.user!.id,
     });
     try {
       const answer = await this.containerService.waitForLogs(request.logRequestId);
-      if (!answer) return res.respondError("The updater did not answer in time", 504, true);
-      if (answer.status === "failed") return res.respondError(answer.error ?? "Reading the logs failed", 502, true);
+      if (!answer) throw HttpError.gatewayTimeout("The updater did not answer in time");
+      if (answer.status === "failed") throw HttpError.badGateway(answer.error ?? "Reading the logs failed");
 
-      res.json({ service, tail: query.data.tail, logs: answer.output ?? "", readAt: answer.finishedAt });
+      res.json({ service, tail, logs: answer.output ?? "", readAt: answer.finishedAt });
     } finally {
       // the logs are only shown once and not kept in the database
       await this.containerService.deleteLogRequest(request.logRequestId);

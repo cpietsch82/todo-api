@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { APIModule } from "@modules/core/APIModule";
+import { APIModule } from "@/modules/core/APIModule";
 import { TodoService } from "./TodoService";
 import { TodoCommentService } from "./TodoCommentService";
 import {
@@ -19,7 +19,7 @@ import {
   requireTodoDeleteAccess,
   requireTodoEditAccess,
 } from "@/middleware/permissions";
-import { TypedRequest, TypedRequestBody, TypedRequestParams } from "../express/Express";
+import { TypedRequest, TypedRequestBody, TypedRequestParams } from "@/modules/express/ExpressService";
 import { typedHandler } from "@/utils/typedHandler";
 import { HttpError } from "@/utils/HttpError";
 import { TodoListService } from "@/modules/todo-lists/TodoListService";
@@ -34,10 +34,10 @@ function assertOpen(res: Response) {
 }
 
 export class TodoAPI extends APIModule {
-  private todoService: TodoService;
-  private todoCommentService: TodoCommentService;
-  private todoListService: TodoListService;
-  private commentEvents: CommentEventsService;
+  private readonly todoService: TodoService;
+  private readonly todoCommentService: TodoCommentService;
+  private readonly todoListService: TodoListService;
+  private readonly commentEventsService: CommentEventsService;
 
   constructor() {
     super("todo.api", "API Module for Todo CRUD operations", "/todos");
@@ -45,7 +45,7 @@ export class TodoAPI extends APIModule {
     this.todoService = this.dependsOn(TodoService);
     this.todoCommentService = this.dependsOn(TodoCommentService);
     this.todoListService = this.dependsOn(TodoListService);
-    this.commentEvents = this.dependsOn(CommentEventsService);
+    this.commentEventsService = this.dependsOn(CommentEventsService);
   }
 
   protected initializeRoutes(): void {
@@ -93,10 +93,6 @@ export class TodoAPI extends APIModule {
       requireTodoDeleteAccess(),
       typedHandler(this.deleteTodo.bind(this)),
     );
-    // weitere API Endpoints
-    // - getActiveTodos
-    // - getCompletedTodos
-    // => eventuell aber auch einfach eine query Route bauen mit der ich filter übergeben kann!
   }
 
   private async getAllTodos(req: Request, res: Response) {
@@ -143,7 +139,7 @@ export class TodoAPI extends APIModule {
         res.end();
       },
     };
-    const unsubscribe = this.commentEvents.subscribe(req.params.todoId as string, stream);
+    const unsubscribe = this.commentEventsService.subscribe(req.params.todoId as string, stream);
     // the response closes with the connection, the request already closes once its body is read
     res.on("close", unsubscribe);
   }
@@ -158,7 +154,7 @@ export class TodoAPI extends APIModule {
 
     const newTodo = {
       ...todoRecord,
-      userId: req.user?.id, // TODO: überlegen, ob hier dann eine RequestingEntity sinnvoll wäre!
+      userId: req.user?.id,
     };
 
     // the list rights are checked once more under the lock of the list
@@ -179,8 +175,8 @@ export class TodoAPI extends APIModule {
     // a move is checked once more under the locks of both lists
     const updatedTodo = await this.todoService.updateTodo(todoId, updates, req.user!, todo.listId);
     // deleted after the access check
-    if (!updatedTodo) return res.respondNotFound();
-    res.status(201).json(updatedTodo);
+    if (!updatedTodo) throw HttpError.notFound();
+    res.json(updatedTodo);
   }
 
   /**
@@ -220,7 +216,7 @@ export class TodoAPI extends APIModule {
 
     const deletedTodo = await this.todoService.deleteTodo(todoId, req.user!, todo.listId);
     // deleted by someone else after the access check
-    if (!deletedTodo) return res.respondNotFound();
+    if (!deletedTodo) throw HttpError.notFound();
     res.json(deletedTodo);
   }
 }

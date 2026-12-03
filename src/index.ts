@@ -1,5 +1,5 @@
-import { ExpressAPI } from "@modules/express/Express";
-import { findModuleFiles, loadModules } from "@modules/core/moduleLoader";
+import { ExpressService } from "@/modules/express/ExpressService";
+import { findModuleFiles, loadModules } from "@/modules/core/moduleLoader";
 import { waitForDatabase } from "@/db";
 import { startRefreshTokenCleanup } from "@/modules/authentication/refreshTokenCleanup";
 import { CommentEventsService } from "@/modules/todos/CommentEventsService";
@@ -17,19 +17,19 @@ async function bootstrap() {
   // all modules in one session: a dependency cycle stops the start here, with every cycle in the error, before the api listens
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- the modules are found at runtime, see moduleLoader
   loadModules(findModuleFiles().map((file) => require(file)));
-  const expressAPI = resolveModule(ExpressAPI);
-  expressAPI.listen();
+  const expressService = resolveModule(ExpressService);
+  expressService.listen();
   const stopRefreshTokenCleanup = startRefreshTokenCleanup();
   const stopCommentHeartbeat = resolveModule(CommentEventsService).startHeartbeat();
 
   // graceful shutdown
   const shutdown = async (signal: string) => {
-    console.log(`\n${signal} received, shutting down gracefully...`);
+    logger.info({ signal }, "Shutting down gracefully");
     stopRefreshTokenCleanup();
     stopCommentHeartbeat();
     // open streams would keep server.close() waiting forever
     resolveModule(CommentEventsService).closeAll();
-    await expressAPI.close();
+    await expressService.close();
     process.exit(0);
   };
 
@@ -37,7 +37,9 @@ async function bootstrap() {
   process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
+// the logger exists before bootstrap runs (created on import); pino writes out its transports in its own exit hook,
+// so the line is not lost by the process.exit right after it
 bootstrap().catch((error) => {
-  console.error("Failed to start application: ", error);
+  logger.fatal({ err: error }, "Failed to start application");
   process.exit(1);
 });
