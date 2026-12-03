@@ -1,9 +1,11 @@
 // eslint.config.mjs
+import { defineConfig } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import globals from 'globals';
 
 // import paths: ../ only for env.ts and package.json (outside of src), @/ for everything else; the old aliases are gone
+/** @type {import('eslint').Linter.RuleEntry} */
 const importPathRule = ['error', {
   patterns: [
     {
@@ -17,7 +19,7 @@ const importPathRule = ['error', {
   ],
 }];
 
-export default tseslint.config(
+export default defineConfig(
   // ignored directories (replaces .eslintignore)
   {
     ignores: ['dist/', 'node_modules/', '**/*.d.ts'],
