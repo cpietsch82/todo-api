@@ -44,10 +44,14 @@ export const todoCommentMentions = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.userId, { onDelete: "cascade" }),
+    seenAt: timestamp("seen_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.commentId, table.userId] }),
     index("idx_todo_comment_mentions_user_id").on(table.userId),
+    index("idx_todo_comment_mentions_unseen")
+      .on(table.userId)
+      .where(sql`${table.seenAt} IS NULL`),
   ],
 );
 
