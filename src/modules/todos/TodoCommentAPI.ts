@@ -7,6 +7,8 @@ import {
   createTodoCommentSchema,
   type DeleteCommentQuery,
   deleteCommentQuerySchema,
+  type MarkMentionsSeenBody,
+  markMentionsSeenSchema,
   TodoCommentByIdParams,
   todoCommentByIdSchema,
   UpdateTodoCommentBody,
@@ -39,6 +41,16 @@ export class TodoCommentAPI extends APIModule {
     const requireAccessToCommentedTodo = requireTodoAccess((req) => req.body?.commentRecord?.todoId);
 
     this.router.get("/", requirePermissions("todo-comments:read"), this.getAllTodoComments.bind(this));
+    // both mention routes before "/:commentId", otherwise "mentions" would be validated as a comment id (400)
+    this.router.get("/mentions", requirePermissions("todo-comments:read"), this.getUnseenMentions.bind(this));
+    this.router.post(
+      "/mentions/seen",
+      requirePermissions("todo-comments:read"),
+      // the validation first: the access check reads the todoId from the body and relies on it being a valid uuid
+      validateBody(markMentionsSeenSchema),
+      requireTodoAccess((req) => req.body?.todoId),
+      typedHandler(this.markMentionsSeen.bind(this)),
+    );
     this.router.get(
       "/:commentId/replies",
       validateParams(todoCommentByIdSchema),
@@ -87,6 +99,15 @@ export class TodoCommentAPI extends APIModule {
   private async getAllTodoComments(req: Request, res: Response) {
     const todoComments = await this.todoCommentService.getAllTodoCommentsForUser(req.user!.id);
     res.json(todoComments);
+  }
+
+  private async getUnseenMentions(req: Request, res: Response) {
+    res.json(await this.todoCommentService.getUnseenMentions(req.user!.id));
+  }
+
+  private async markMentionsSeen(req: TypedRequestBody<MarkMentionsSeenBody>, res: Response) {
+    await this.todoCommentService.markMentionsSeen(req.user!.id, req.body.todoId);
+    res.respondOkNoContent();
   }
 
   private async getTodoCommentById(req: TypedRequestParams<TodoCommentByIdParams>, res: Response) {
