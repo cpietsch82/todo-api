@@ -113,6 +113,24 @@ describe("TodoListAPI", () => {
     });
   });
 
+  describe("GET /api/todo-lists (doneCount)", () => {
+    it("should count the finished todos next to all todos, and 0 for an empty list", async () => {
+      const full = await createList(owner.userId, "A voll");
+      const empty = await createList(owner.userId, "B leer");
+      await generateTodo(owner.userId, { listId: full.listId, status: "finished" });
+      await generateTodo(owner.userId, { listId: full.listId, status: "in_progress" });
+      await generateTodo(owner.userId, { listId: full.listId, status: "declined" });
+
+      const response = await request(server).get("/api/todo-lists").set(await createAuthHeader(owner));
+
+      expect(response.body[0]).toMatchObject({ listId: full.listId, todoCount: 3, doneCount: 1 });
+      expect(response.body[1]).toMatchObject({ listId: empty.listId, todoCount: 0, doneCount: 0 });
+
+      const single = await request(server).get(`/api/todo-lists/${full.listId}`).set(await createAuthHeader(owner));
+      expect(single.body).toMatchObject({ todoCount: 3, doneCount: 1 });
+    });
+  });
+
   describe("GET /api/todo-lists/:listId", () => {
     it("should return the list to a member", async () => {
       const list = await createList(owner.userId);

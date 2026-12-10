@@ -230,6 +230,8 @@ The `npm run docker:*` scripts always use both files.
   `HEALTHCHECK` on `/api/health`.
 - Postgres data (`./postgres_data`) and API logs (`./api_logs`) are bind mounts next to the compose file;
   `api_logs` must be writable for uid 1000.
+- The container logs (`docker compose logs`) of every service are limited to 5 files of 10 MB (`logging` in `docker-compose.yml`), so
+  they do not pile up; the limit applies once the containers are recreated.
 
 ## Error Handling
 

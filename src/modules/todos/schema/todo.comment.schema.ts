@@ -44,10 +44,14 @@ export const todoCommentMentions = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.userId, { onDelete: "cascade" }),
+    seenAt: timestamp("seen_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.commentId, table.userId] }),
     index("idx_todo_comment_mentions_user_id").on(table.userId),
+    index("idx_todo_comment_mentions_unseen")
+      .on(table.userId)
+      .where(sql`${table.seenAt} IS NULL`),
   ],
 );
 
@@ -127,6 +131,13 @@ export const deleteCommentQuerySchema = z.object({
 });
 
 export type DeleteCommentQuery = z.infer<typeof deleteCommentQuerySchema>;
+
+/** the todo whose discussion was opened: the mentions of the user in its comments count as seen */
+export const markMentionsSeenSchema = z.object({
+  todoId: z.uuid("Invalid TodoId"),
+});
+
+export type MarkMentionsSeenBody = z.infer<typeof markMentionsSeenSchema>;
 export type InsertTodoComment = z.infer<typeof InsertTodoCommentSchema>;
 export type SelectTodoComment = z.infer<typeof SelectTodoCommentSchema>;
 

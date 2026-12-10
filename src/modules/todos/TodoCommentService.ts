@@ -2,7 +2,7 @@ import { db, type DbExecutor, type DbTransaction } from "@/db";
 import { BaseModule } from "@/modules/core/BaseModule";
 import { NewTodoComment, TodoComment, todoCommentMentions, todoComments, UpdateTodoComment } from "./schema/todo.comment.schema";
 import { type Todo, todos } from "./schema/todo.schema";
-import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { users } from "@/modules/users/schema/user.schema";
 import { type CommentCursor, encodeCommentCursor } from "./commentCursor";
 import { hasPermission } from "@/modules/authorization/permissions";
@@ -11,7 +11,7 @@ import { TodoListService } from "@/modules/todo-lists/TodoListService";
 import { getPgConstraintName, isForeignKeyViolation, withRetryOnDeadlock } from "@/utils/dbErrors";
 import { HttpError } from "@/utils/HttpError";
 import { todoListMembers, todoLists } from "@/modules/todo-lists/schema/todo-list.schema";
-import { extractMentionIds } from "./commentMentions";
+import { extractMentionIds, mentionExcerpt } from "./commentMentions";
 import { CommentEventsService, type CommentEvent } from "./CommentEventsService";
 
 /** the parent of a reply does not exist, belongs to another todo or is deleted */
@@ -95,6 +95,20 @@ export interface CommentPage {
 export interface DiscussionPage extends CommentPage {
   lastCommentAt: Date | null;
 }
+
+/** a mention of the user by someone else that the user has not seen yet, for the start page */
+export type UnseenMention = {
+  commentId: string;
+  todoId: string;
+  todoTitle: string;
+  listId: string;
+  listName: string;
+  author: { userId: string; username: string };
+  /** the text as one line around the mention, tokens replaced by @username */
+  excerpt: string;
+  /** ISO */
+  createdAt: string;
+};
 
 interface PageParams {
   limit: number;
@@ -239,6 +253,105 @@ export class TodoCommentService extends BaseModule {
       byComment.set(commentId, list);
     }
     return byComment;
+  }
+
+  /**
+   * The unseen mentions of the user, newest first, at most limit; total counts all of them. Left out: deleted comments
+   * (placeholders), mentions of oneself, and lists the user neither owns nor is a member of (anymore), like
+   * TodoService.getAllTodos. A todo without list has no mentions.
+   */
+  async getUnseenMentions(userId: string, limit = 20): Promise<{ items: UnseenMention[]; total: number }> {
+    const memberLists = db
+      .select({ listId: todoListMembers.listId })
+      .from(todoListMembers)
+      .where(eq(todoListMembers.userId, userId));
+    const unseen = and(
+      eq(todoCommentMentions.userId, userId),
+      isNull(todoCommentMentions.seenAt),
+      isNull(todoComments.deletedAt),
+      ne(todoComments.userId, userId),
+      or(eq(todoLists.ownerId, userId), inArray(todoLists.listId, memberLists)),
+    );
+
+    const rows = await db
+      .select({
+        commentId: todoComments.commentId,
+        todoId: todos.todoId,
+        todoTitle: todos.title,
+        listId: todoLists.listId,
+        listName: todoLists.name,
+        authorId: users.userId,
+        authorUsername: users.username,
+        comment: todoComments.comment,
+        createdAt: todoComments.createdAt,
+      })
+      .from(todoCommentMentions)
+      .innerJoin(todoComments, eq(todoCommentMentions.commentId, todoComments.commentId))
+      .innerJoin(todos, eq(todoComments.todoId, todos.todoId))
+      .innerJoin(todoLists, eq(todos.listId, todoLists.listId))
+      .innerJoin(users, eq(todoComments.userId, users.userId))
+      .where(unseen)
+      .orderBy(desc(todoComments.createdAt), desc(todoComments.commentId))
+      .limit(limit);
+
+    // the author always exists for a live comment, so the count needs no join with users
+    const [{ total }] = await db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(todoCommentMentions)
+      .innerJoin(todoComments, eq(todoCommentMentions.commentId, todoComments.commentId))
+      .innerJoin(todos, eq(todoComments.todoId, todos.todoId))
+      .innerJoin(todoLists, eq(todos.listId, todoLists.listId))
+      .where(unseen);
+
+    const usernames = await this.loadUsernames([...new Set(rows.flatMap((row) => extractMentionIds(row.comment)))]);
+    const items = rows.map(
+      (row): UnseenMention => ({
+        commentId: row.commentId,
+        todoId: row.todoId,
+        todoTitle: row.todoTitle,
+        listId: row.listId,
+        listName: row.listName,
+        author: { userId: row.authorId, username: row.authorUsername },
+        // a live comment always has a text (check constraint)
+        excerpt: mentionExcerpt(row.comment ?? "", userId, usernames),
+        createdAt: row.createdAt.toISOString(),
+      }),
+    );
+    return { items, total };
+  }
+
+  /** the current usernames of the given users in one query; no query without ids */
+  private async loadUsernames(userIds: string[]): Promise<Map<string, string>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await db
+      .select({ userId: users.userId, username: users.username })
+      .from(users)
+      .where(inArray(users.userId, userIds));
+    return new Map(rows.map((row) => [row.userId, row.username]));
+  }
+
+  /**
+   * Marks the unseen mentions of the user in the comments of a todo as seen (the discussion was opened).
+   * The caller has to check first that the user may see the todo (requireTodoAccess).
+   * @returns the number of mentions marked
+   */
+  async markMentionsSeen(userId: string, todoId: string): Promise<number> {
+    const commentsOfTodo = db
+      .select({ commentId: todoComments.commentId })
+      .from(todoComments)
+      .where(eq(todoComments.todoId, todoId));
+    const marked = await db
+      .update(todoCommentMentions)
+      .set({ seenAt: sql`now()` })
+      .where(
+        and(
+          eq(todoCommentMentions.userId, userId),
+          isNull(todoCommentMentions.seenAt),
+          inArray(todoCommentMentions.commentId, commentsOfTodo),
+        ),
+      )
+      .returning({ commentId: todoCommentMentions.commentId });
+    return marked.length;
   }
 
   /**

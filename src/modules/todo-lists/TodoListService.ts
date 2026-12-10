@@ -14,11 +14,16 @@ import { todoListMembers, todoLists, type ListRole, type TodoList } from "./sche
 export type TodoListSummary = TodoList & {
   myRole: ListRole;
   todoCount: number;
+  /** todos of the list with the status finished */
+  doneCount: number;
   /** members without the owner */
   memberCount: number;
 };
 
 const todoCountOfList = sql<number>`(select count(*) from ${todos} where ${todos.listId} = ${todoLists.listId})`.mapWith(
+  Number,
+);
+const doneCountOfList = sql<number>`(select count(*) from ${todos} where ${todos.listId} = ${todoLists.listId} and ${todos.status} = 'finished')`.mapWith(
   Number,
 );
 const memberCountOfList = sql<number>`(select count(*) from ${todoListMembers} where ${todoListMembers.listId} = ${todoLists.listId})`.mapWith(
@@ -58,16 +63,17 @@ export class TodoListService extends BaseModule {
   /** Own lists and the lists the user is a member of, ordered by name. */
   async getListsForUser(userId: string): Promise<TodoListSummary[]> {
     const rows = await db
-      .select({ list: todoLists, memberRole: todoListMembers.role, todoCount: todoCountOfList, memberCount: memberCountOfList })
+      .select({ list: todoLists, memberRole: todoListMembers.role, todoCount: todoCountOfList, doneCount: doneCountOfList, memberCount: memberCountOfList })
       .from(todoLists)
       .leftJoin(todoListMembers, and(eq(todoListMembers.listId, todoLists.listId), eq(todoListMembers.userId, userId)))
       .where(or(eq(todoLists.ownerId, userId), isNotNull(todoListMembers.userId)))
       .orderBy(asc(todoLists.name), asc(todoLists.listId));
 
-    return rows.map(({ list, memberRole, todoCount, memberCount }) => ({
+    return rows.map(({ list, memberRole, todoCount, doneCount, memberCount }) => ({
       ...list,
       myRole: list.ownerId === userId ? "owner" : memberRole!,
       todoCount,
+      doneCount,
       memberCount,
     }));
   }
@@ -75,7 +81,7 @@ export class TodoListService extends BaseModule {
   /** @returns undefined when the list does not exist (anymore) */
   async getListSummary(list: TodoList, myRole: ListRole): Promise<TodoListSummary | undefined> {
     const [counts] = await db
-      .select({ todoCount: todoCountOfList, memberCount: memberCountOfList })
+      .select({ todoCount: todoCountOfList, doneCount: doneCountOfList, memberCount: memberCountOfList })
       .from(todoLists)
       .where(eq(todoLists.listId, list.listId));
     if (!counts) return undefined;
