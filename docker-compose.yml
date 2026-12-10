@@ -3,6 +3,15 @@
 #
 # The versions and the updater settings come from deploy.env (see deploy.env.example), so on the NAS start with
 #   docker compose --env-file deploy.env up -d
+# Bounds the container logs (docker compose logs), which Docker keeps unlimited by default: at most 5 files of 10 MB per
+# service. The nginx access lines of the frontend contain IP addresses and the privacy policy promises that logs are
+# deleted within 14 days at the latest. Takes effect when the containers are recreated (docker compose up -d).
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -17,6 +26,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    logging: *default-logging
     restart: unless-stopped
 
   adminer:
@@ -30,6 +40,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    logging: *default-logging
     restart: unless-stopped
 
   api:
@@ -53,6 +64,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    logging: *default-logging
     restart: unless-stopped
 
   frontend:
@@ -75,6 +87,7 @@ services:
     # the frontend also starts without a healthy api, /api then answers 502 until the api is back
     depends_on:
       - api
+    logging: *default-logging
     restart: unless-stopped
 
   updater:
@@ -101,4 +114,5 @@ services:
         condition: service_healthy
     # a running deploy is finished before the updater stops (it can take a few minutes)
     stop_grace_period: 5m
+    logging: *default-logging
     restart: unless-stopped
