@@ -15,9 +15,9 @@ export const todos = pgTable(
     todoId: uuid("todo_id").defaultRandom().primaryKey(),
     title: varchar("title", { length: 255 }).notNull(),
     description: text("description"),
-    status: todoStatusEnum("status").default("not_ready"),
-    severity: todoSeverityEnum("severity").default("medium"),
-    tags: text("tags").array().default([]),
+    status: todoStatusEnum("status").default("not_ready").notNull(),
+    severity: todoSeverityEnum("severity").default("medium").notNull(),
+    tags: text("tags").array().default([]).notNull(),
     // the creator; null once the creator is deleted while the todo stays in a list of someone else
     userId: uuid("user_id").references(() => users.userId, { onDelete: "set null" }),
     // the list the todo belongs to; deleting a list gives its todos back to their creators

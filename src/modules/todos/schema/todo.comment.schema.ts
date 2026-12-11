@@ -1,7 +1,7 @@
 import { type AnyPgColumn, check, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 import { todos } from "./todo.schema";
-import { users } from "@/db/schema";
+import { users } from "@/modules/users/schema/user.schema";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import z from "zod";
 import { type CommentCursor, decodeCommentCursor } from "@/modules/todos/commentCursor";
@@ -28,8 +28,8 @@ export const todoComments = pgTable(
     index("idx_todo_comments_thread").on(
       table.todoId,
       table.parentCommentId,
-      table.createdAt.desc(),
-      table.commentId.desc(),
+      table.createdAt.desc().nullsFirst(),
+      table.commentId.desc().nullsFirst(),
     ),
     index("idx_todo_comments_parent").on(table.parentCommentId),
   ],
