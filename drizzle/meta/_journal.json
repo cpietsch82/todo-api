@@ -127,6 +127,13 @@
       "when": 1796376394326,
       "tag": "0017_mention_seen_at",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797020961996,
+      "tag": "0018_username_not_null",
+      "breakpoints": true
     }
   ]
 }
