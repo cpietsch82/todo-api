@@ -9,7 +9,11 @@ services:
   api:
     # the image is built from the local Dockerfile instead of being pulled from GHCR
     image: todo-api:${API_IMAGE_TAG:-local}
-    build: .
+    build:
+      context: .
+      # commit shown by /api/version, e.g. APP_COMMIT=$(git rev-parse --short HEAD) npm run docker:up
+      args:
+        APP_COMMIT: ${APP_COMMIT:-unknown}
     ports:
       # only for local development (Vite dev server, Postman), on the NAS the api has no published port
       - "127.0.0.1:3000:3000"

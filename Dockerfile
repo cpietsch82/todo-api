@@ -64,6 +64,10 @@ RUN chmod +x ./entrypoint.sh
 # directory for the optional log file (LOG_FILE), mount a volume here to keep the logs outside of the container
 RUN mkdir -p /app/logs && chown node:node /app/logs
 
+# commit of the build, read by APIVersionService; late in the stage, so a new commit only rebuilds the last layers
+ARG APP_COMMIT=unknown
+ENV APP_COMMIT=$APP_COMMIT
+
 # the app does not need root rights, the files stay owned by root and are therefore read-only for the app
 USER node
 
