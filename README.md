@@ -180,38 +180,105 @@ has to log in again to get the new roles into the access token.
 
 The API never talks to docker itself. Operations are queued in the table `deployments` and executed one after another
 by the separate **updater** container (`src/modules/updater`, image `todo-api-updater`), the only container with
-access to the docker socket. It runs fixed `docker compose` commands for the service `api` only, never through a
-shell. Only released versions (`1.2.3`) can be pulled or deployed, and only one operation can be queued or running
-at a time.
+access to the docker socket. It runs fixed `docker compose` commands for the services `api` and `frontend` only (an
+allow-list, every operation carries its `service`, default `api`), never through a shell. Only released versions
+(`1.2.3`) can be pulled or deployed, and only one operation can be queued or running at a time, for both services
+together.
 
-A deploy that does not become healthy is rolled back: the updater puts the previous `API_IMAGE_TAG` line of
-`deploy.env` back exactly as it was (also a tag written by hand, e.g. `latest`) and starts the API from it. When it
-changes `deploy.env`, the file keeps its owner and mode, so it stays editable on the host without `sudo`.
+**A deploy has no gap.** The old container keeps serving until the new one is healthy and the gateway was switched:
+
+1. `docker compose exec -T gateway nginx -t`: the gateway has to be running. If not, the operation fails here with a
+   clear error and nothing was pulled, started or stopped.
+2. The containers of the service are listed. More than one (e.g. an interrupted rollout) is refused here, before
+   anything is pulled, started or stopped.
+3. `docker compose pull <service>` with the new tag (a missing image stops here, nothing was touched). The ids of the
+   running container(s) of the service are remembered.
+4. `docker compose up -d --no-deps --no-recreate --scale <service>=2 <service>` starts a second container with the new
+   version next to the old one. The gateway still sends all requests to the old one, the new one gets none.
+5. The updater waits until exactly that new container is healthy (healthcheck of the image; an image without one counts
+   as healthy after 15 seconds of running).
+6. Healthy: the name of the new container is written to `gateway/targets/<service>.conf`, then
+   `docker compose exec -T gateway nginx -t` and `docker compose exec -T gateway nginx -s reload` switch the gateway to
+   it (a reload is graceful, requests that are running finish). If the test or the reload fails, the previous file is
+   put back, the new container is removed and the operation ends `rolled_back` (the old container never stopped serving).
+7. After a drain time (`UPDATER_DRAIN_MS`, default 3000 ms) `docker stop -t 30` (SIGTERM, the API finishes its
+   requests) and `docker rm` remove the old container, then the new tag is written to `deploy.env` (`API_IMAGE_TAG`
+   or `FRONTEND_IMAGE_TAG`). If stopping the old container fails, the new tag is still written (the new version is what
+   runs and what the gateway serves) but the operation ends `failed` and names the old container, which then has to be
+   stopped and removed by hand.
+8. Not healthy (or the start failed): the gateway is never switched, only the new container is stopped and removed, the
+   old one was never touched and `deploy.env` stays as it was (status `rolled_back`; `failed` when no container of the
+   service runs any more). A new version that keeps running but never becomes healthy is only detected once Docker
+   reports it unhealthy: with the healthcheck of the api image (30 s start period, 30 s interval, 3 retries) that takes
+   about 90 s. A container that exits is detected right away.
+
+The [gateway](#gateway) only sends requests to the container named in its target file, so the new version gets no
+traffic before it is healthy, and the old one gets none after the switch. `restart` is the same procedure with the
+current tag of `deploy.env`. The old container is never stopped before the new one is healthy, so a failed deploy needs no
+rollback command. The container numbers of compose count up (`...-api-1`, then `...-api-2`), so the name of the running
+container changes with every deploy.
+
+When the updater starts it makes the target files match what runs (a service with exactly one running container points
+to it, a service without one loses its file, with several nothing is changed) and reloads the gateway if a file changed.
+It never stops a container for this.
+
+Use the updater (the admin api) for deploys. With one container per service, plain `docker compose up -d` or `down` by
+hand cannot break the gateway (see the fallback below), but it does not switch it carefully, so do not run it while an
+operation is running.
+
+> **Warning: never run `docker compose up -d` while two containers of `api` or `frontend` exist** (e.g. after an
+> interrupted rollout). Compose scales the service back to one and removes the NEWER container, which is typically the
+> one the gateway currently points to. That is an outage until the remaining container is up and the updater has
+> pointed the target to it. Instead: check `docker compose ps`, read which container `gateway/targets/<service>.conf`
+> names, `docker stop` and `docker rm` the other one explicitly, then restart the updater so it reconciles the target.
+
+When the updater was stopped in the middle of a rollout, two containers of the service can remain. The updater removes
+nothing on its own: the interrupted operation is marked `failed` with the ids of both containers in its error, and new
+operations of that service are refused until you removed the surplus one by hand (`docker stop`, `docker rm` of the
+container that is NOT named in `gateway/targets/<service>.conf`; see the warning above, not with `docker compose up`).
+
 Migrations are not rolled back (drizzle has no down migrations; a failed migration changes nothing, all pending ones
-run in one transaction). When the failed version did apply migrations, the updater still rolls back, so the API stays
-reachable, but the operation says so: the previous version then runs on the newer schema until a fixed version is
-deployed.
+run in one transaction). When the failed API version did apply migrations, the operation still ends with `rolled_back`
+(the old container keeps serving), but says so: the previous version then runs on the newer schema until a fixed
+version is deployed. The frontend has no migrations.
+
+**Migrations must be backward compatible.** Old and new API run side by side for a few seconds during a deploy, and a
+rollback runs the old version on the newer schema. So a new migration has to work with the previous API version too
+(expand/contract): adding a table, a nullable column or a column with a default comes first; removing or renaming a
+column or table, or a `NOT NULL` column without a default, only in a later release, when no running version uses the
+old shape any more.
 
 | Route | Permission | Description |
 |---|---|---|
 | `GET /api/admin/version` | `admin:docker:status` | Version of the running API |
-| `GET /api/admin/deployments?limit=20` | `admin:docker:status` | History of the operations, newest first |
+| `GET /api/admin/deployments?limit=20` | `admin:docker:status` | History of the operations, newest first (each with its `service`) |
 | `GET /api/admin/deployments/:deploymentId` | `admin:docker:status` | One operation including the end of its output |
-| `POST /api/admin/deployments/pull` | `admin:docker:pull` | Body `{ "tag": "1.2.3" }`, pulls that API image |
-| `POST /api/admin/deployments/deploy` | `admin:docker:deploy` | Body `{ "tag": "1.2.3" }`, switches the API to that version, rolls back automatically if it does not become healthy |
-| `POST /api/admin/deployments/restart` | `admin:docker:restart` | Restarts the API container |
-| `GET /api/admin/containers` | `admin:docker:status` | Status snapshot of all containers of the compose project (`stale: true` when the updater does not report) |
-| `GET /api/admin/containers/:service/logs?tail=200` | `admin:docker:logs` | The last log lines of one service |
+| `POST /api/admin/deployments/pull` | `admin:docker:pull` | Body `{ "tag": "1.2.3", "service": "api" }`, pulls that image; `service` is `api` (default) or `frontend` |
+| `POST /api/admin/deployments/deploy` | `admin:docker:deploy` | Body `{ "tag": "1.2.3", "service": "frontend" }`, switches the service to that version without a gap, keeps the old container if the new one does not become healthy |
+| `POST /api/admin/deployments/restart` | `admin:docker:restart` | Optional body `{ "service": "frontend" }` (no body = `api`), replaces the container with a new one of the same version |
+| `GET /api/admin/containers` | `admin:docker:status` | Status snapshot of all containers of the compose project (`stale: true` when the updater does not report); a service with two containers during a deploy shows its newest one with a note in `statusText` |
+| `GET /api/admin/containers/:service/logs?tail=200` | `admin:docker:logs` | The last log lines of one service (both containers during a deploy) |
 
 The `POST` routes answer `202` with the status url in the `Location` header and `409` while another operation is
-queued or running. Migrations only run forwards, so check them before rolling back across a migration.
+queued or running. Migrations only run forwards, so check them before deploying across a migration.
+
+The database column `deployments.service` has the default `api`, so an older API version that does not know it keeps
+working during the update.
+
+### Checking a deploy for gaps
+
+`scripts/deploy-check.sh [base-url] [seconds]` sends `GET /api/health` and a repeatable `POST /api/todos` (answers 401,
+creates nothing) in a loop against the entry point (default `http://localhost:8090`) and prints the answers per status
+code when it stops. It exits with 1 when a request got a 5xx or no answer. Run it while a deploy or restart runs.
 
 ## Docker
 
 | File | Purpose |
 |---|---|
-| `docker-compose.yml` | Base configuration for production: Postgres without a host port, Adminer on demand (`--profile tools`), the API, the frontend and the updater from GHCR in fixed versions; only the frontend has a published port |
-| `docker-compose.dev.yml` | Development only: publishes Postgres on `127.0.0.1:5432` and the API on `127.0.0.1:3000`, builds the images locally; frontend (`--profile frontend`, from `../todo-frontend`) and updater (`--profile updater`) only on demand |
+| `docker-compose.yml` | Base configuration for production: Postgres without a host port, Adminer on demand (`--profile tools`), the API, the frontend and the updater from GHCR in fixed versions, and the gateway; only the gateway has a published port |
+| `docker-compose.dev.yml` | Development only: publishes Postgres on `127.0.0.1:5432` and the API on `127.0.0.1:3000`, builds the images locally; frontend and gateway (`--profile frontend`, frontend from `../todo-frontend`) and updater (`--profile updater`) only on demand |
+| `gateway/nginx.conf` | Config of the gateway container (see [Gateway](#gateway)) |
+| `gateway/targets/` | Written by the updater (`api.conf`, `frontend.conf`, not in git): which container the gateway forwards to |
 
 The `npm run docker:*` scripts always use both files.
 
@@ -220,18 +287,73 @@ The `npm run docker:*` scripts always use both files.
 - `npm run docker:up` starts the whole stack with an API image built from the local `Dockerfile`.
   Do not run it together with `npm run dev`, both use port 3000.
 - `npm run docker:adminer` starts Adminer on `http://localhost:8080`.
+- The whole app locally (frontend from `../todo-frontend` behind the gateway), then at `http://localhost:8090`:
+  `docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile frontend up -d --build api frontend gateway`
 
 ### Production
 - Required next to `docker-compose.yml`: `.env.api` (API settings), `.env.database` (Postgres) and `deploy.env`
   (image versions and updater settings, see `deploy.env.example`).
 - Start every command with the env file, e.g. `docker compose --env-file deploy.env up -d`.
-- The frontend's nginx serves the web app and forwards `/api` to the API inside of the compose network.
+- The `gateway` container is the entry point: it is the only service with a published port (`FRONTEND_PORT` in
+  `deploy.env`, default `8090`, the name stayed for compatibility) and the reverse proxy in front of the stack points to
+  it. The frontend container only serves the web app and has no published port.
+- The compose project name is fixed (`name: todo`). `postgres`, `gateway`, `updater` and `adminer` have fixed container
+  names without a number (`todo-database`, `todo-gateway`, `todo-updater`, `todo-adminer`), `api` and `frontend` do not
+  (`todo-api-1`, ...), because two containers of them run side by side during a deploy.
 - The API image runs migrations on start (`entrypoint.sh`), runs as the unprivileged user `node` and has a
   `HEALTHCHECK` on `/api/health`.
 - Postgres data (`./postgres_data`) and API logs (`./api_logs`) are bind mounts next to the compose file;
   `api_logs` must be writable for uid 1000.
 - The container logs (`docker compose logs`) of every service are limited to 5 files of 10 MB (`logging` in `docker-compose.yml`), so
   they do not pile up; the limit applies once the containers are recreated.
+
+### Upgrading an existing installation
+
+Two things change with this version: the compose project name is now fixed (`todo`, before it was the name of the
+project folder) and the published entry point is now the gateway (the frontend container no longer has a port). Compose
+would treat the old containers as a different project, so switch once:
+
+1. In the project folder, with the OLD compose file / old version still in place, stop the old stack:
+   `docker compose --env-file deploy.env down`. If the files are already updated, use the old project name instead:
+   `docker compose -p <old project name> --env-file deploy.env down`. The old name is the folder name (lower case),
+   `docker compose ls` shows it.
+2. Update the files (compose files, `gateway/`, `deploy.env`) and start the stack:
+   `docker compose --env-file deploy.env up -d`.
+
+The data stays, because Postgres uses the bind mount `./postgres_data`. `TRUST_PROXY` stays the same (see
+[Request Limits](#request-limits)). The folder `gateway/targets` is created and filled by the updater (it reconciles on
+start); until then the gateway uses the service names. This one-time switch causes a short interruption; later deploys
+through the updater do not.
+
+### Gateway
+
+The `gateway` service (`nginxinc/nginx-unprivileged`, config in `gateway/nginx.conf`, mounted read-only) is the one
+entry point of the stack: `/api/` goes to the `api` service, everything else to the `frontend` service.
+
+**Routing.** Each service has an nginx `upstream`. In normal operation it has one server, the container the updater
+named in `gateway/targets/<service>.conf` (mounted read-only at `/etc/nginx/targets`, one line
+`server <container-name>:<port> resolve max_fails=0;`, the name resolves through the Docker DNS). All new requests go to exactly
+that container, never to a second one that is starting. The updater rewrites the file and reloads nginx during a
+deploy or restart (see [Docker operations](#docker-operations)). The folder is kept in git (`.gitkeep`), the files are not.
+
+**Fallback.** The `upstream` also has the service name (`api`, `frontend`) as a `backup` server. It is used when the
+target file is missing (fresh install, first start) or names a container that does not exist or has been removed (the
+name does not resolve). So the gateway works without the updater, after `docker compose down/up`, `--force-recreate`
+or any manual change: it then sends requests to all containers of the service. nginx also starts when neither exists,
+the affected paths answer 502 until a container is back. nginx resolves the names again every 2 seconds (`resolver
+valid=2s`). Because of that a manual change is picked up within seconds without a reload. One limit: when the target
+container dies while its name still resolves, the first request that reaches it waits for the connect timeout (2 s) and
+gets a 502, then the gateway uses the fallback. nginx's passive blacklisting is switched off (`max_fails=0` on both
+servers): target and fallback are usually the same container, and blacklisting it after a single connection reset would
+leave no live upstream and answer every request with 502 for several seconds.
+
+**Other behaviour.** A connection that is refused or times out after 2 seconds is retried (`proxy_next_upstream error
+timeout`), nothing was sent yet, so this is safe for `POST` too. `/healthz` answers 200 for the Docker healthcheck. For
+`/api` it buffers nothing (the event stream of the comments), allows bodies up to 1 MB and waits up to 60 seconds for
+an answer. It passes the client IP (`X-Forwarded-For`) and the protocol of an outer proxy (`X-Forwarded-Proto`), the
+headers of the frontend container (CSP, cache) are passed on unchanged. A change of `gateway/nginx.conf` needs
+`docker compose --env-file deploy.env up -d --force-recreate gateway` (a short interruption). The gateway needs nginx
+1.27.3 or newer (`resolve` in an `upstream`), the image `nginx-unprivileged:1.30` has it.
 
 ## Error Handling
 
@@ -268,8 +390,11 @@ of `ExpressAPI` (`respondBadRequest`, `respondConflict`, ...).
 - `/api` has a general limit per IP, login, registration, token, invitation and docker routes have stricter ones.
   All counters are held in memory, so they are valid per instance and reset on restart.
 - Behind a reverse proxy set `TRUST_PROXY` to the number of proxies, otherwise all clients share the IP of the proxy.
-  Never set it without a proxy: the `X-Forwarded-For` header could be forged to bypass the limits. In the compose
-  setup the frontend's nginx always counts as one proxy.
+  Never set it without a proxy: the `X-Forwarded-For` header could be forged to bypass the limits. Count every proxy
+  a request to `/api` passes before it reaches the API. In the compose setup that is the gateway container (always one)
+  plus the reverse proxies in front of it: `1` with only the gateway, `2` with one reverse proxy in front, `3` with
+  Cloudflare and a reverse proxy. The frontend container is not in this chain (`/api` requests do not pass it), and
+  the gateway replaced the nginx of the frontend, so the numbers are the same as before the gateway existed.
 
 ## Project Structure
 
@@ -305,6 +430,9 @@ todo-api/
 ├── Dockerfile / entrypoint.sh      # API image (default target) and updater image (target updater)
 ├── docker-compose.yml              # Base configuration for production
 ├── docker-compose.dev.yml          # Additions for development only
+├── gateway/nginx.conf              # Config of the gateway container (entry point of the stack)
+├── gateway/targets/                # Target files written by the updater (not in git)
+├── scripts/deploy-check.sh         # Counts failed requests while a deploy runs
 ├── .env.example / deploy.env.example
 ├── tsconfig.json                   # IDE and type checking (includes tests)
 ├── tsconfig.build.json             # Production build (excludes tests)

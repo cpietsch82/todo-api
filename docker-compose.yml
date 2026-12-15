@@ -1,10 +1,10 @@
-# Base configuration, safe for production (the NAS). For development add docker-compose.dev.yml:
+# Base configuration, safe for production. For development add docker-compose.dev.yml:
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres   (see the docker:* npm scripts)
 #
-# The versions and the updater settings come from deploy.env (see deploy.env.example), so on the NAS start with
+# The versions and the updater settings come from deploy.env (see deploy.env.example), so on the server start with
 #   docker compose --env-file deploy.env up -d
 # Bounds the container logs (docker compose logs), which Docker keeps unlimited by default: at most 5 files of 10 MB per
-# service. The nginx access lines of the frontend contain IP addresses and the privacy policy promises that logs are
+# service. The nginx access lines of the gateway and the frontend contain IP addresses and the privacy policy promises that logs are
 # deleted within 14 days at the latest. Takes effect when the containers are recreated (docker compose up -d).
 x-logging: &default-logging
   driver: local
@@ -12,10 +12,16 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "5"
 
+# Fixed project name (instead of the name of the folder), so the container names do not depend on where the project lies.
+# Services that run exactly once get a fixed name without a number, derived from the project name:
+# ${COMPOSE_PROJECT_NAME}-database, -updater, -gateway, -adminer. api and frontend have none, because two containers of
+# them run side by side during a deploy (todo-api-1, todo-api-2, ...).
+name: todo
+
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: todo-database
+    container_name: ${COMPOSE_PROJECT_NAME}-database
     env_file:
       - .env.database
     volumes:
@@ -31,11 +37,11 @@ services:
 
   adminer:
     image: adminer:4
-    container_name: todo-adminer
+    container_name: ${COMPOSE_PROJECT_NAME}-adminer
     # only started on demand: docker compose --profile tools up -d adminer
     profiles: ["tools"]
     ports:
-      # only reachable from the machine it runs on, use an SSH tunnel to reach it on the NAS
+      # only reachable from the machine it runs on, use an SSH tunnel to reach it on a server
       - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
@@ -59,8 +65,11 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    # no published port: the api is only reached through the frontend (nginx forwards /api to api:3000) inside of the
+    # no published port: the api is only reached through the gateway (nginx forwards /api to api:3000) inside of the
     # compose network. Because of that proxy TRUST_PROXY in .env.api has to count it (see .env.example).
+    # No container_name: a deploy starts the new container next to the old one (docker compose --scale api=2), so there
+    # are two containers of this service for a few seconds. The gateway only sends requests to the one the updater
+    # named in gateway/targets (the service name is the fallback), so the new one gets none before it is healthy.
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,14 +77,12 @@ services:
     restart: unless-stopped
 
   frontend:
-    # The web app (nginx with the built Vue app). It serves the app and forwards /api to the api, so the browser only
-    # talks to one origin. The reverse proxy (Nginx Proxy Manager) points to this container.
+    # The web app (nginx with the built Vue app), it only serves the app. /api is handled by the gateway, so the
+    # browser only talks to one origin. No published port: the gateway is the entry point. No container_name, see api.
     # The tag has a placeholder default instead of ":?", because compose resolves it for every command, also for the
     # commands of the updater and the local docker:* scripts, which do not need the frontend.
+    # It is changed by the updater (admin api) or by hand in deploy.env, like the version of the api.
     image: ghcr.io/cpietsch82/todo-frontend:${FRONTEND_IMAGE_TAG:-set-FRONTEND_IMAGE_TAG-in-deploy.env}
-    container_name: todo-frontend
-    ports:
-      - "${FRONTEND_PORT:-8090}:8080"
     # nginx runs as an unprivileged user and only writes to /tmp
     read_only: true
     tmpfs:
@@ -84,19 +91,55 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    # the frontend also starts without a healthy api, /api then answers 502 until the api is back
+    logging: *default-logging
+    restart: unless-stopped
+
+  gateway:
+    # The entry point of the stack and the only service with a published port. nginx forwards /api to the api and
+    # everything else to the frontend (gateway/nginx.conf). The reverse proxy in front of the stack points to this
+    # port. A deploy starts the new container of the api or the frontend next to the old one and the updater switches the
+    # gateway to it (target files in gateway/targets, then a reload) once it is healthy, so nothing is lost. The
+    # gateway itself is not recreated by deploys.
+    image: nginxinc/nginx-unprivileged:1.30-alpine
+    container_name: ${COMPOSE_PROJECT_NAME}-gateway
+    ports:
+      # the port of the entry point of the stack, on which the reverse proxy (or the browser locally) reaches the app
+      - "${FRONTEND_PORT:-8090}:8080"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # which container serves the api and the frontend: the updater writes api.conf and frontend.conf here and reloads
+      # the gateway. Without these files (or with a container that does not exist) it uses the service names.
+      - ./gateway/targets:/etc/nginx/targets:ro
+    # nginx runs as an unprivileged user and only writes to /tmp
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    # the gateway also starts without a healthy api or frontend, the affected paths answer 502 until they are back
     depends_on:
       - api
+      - frontend
     logging: *default-logging
     restart: unless-stopped
 
   updater:
-    # Executes the docker operations of the admin api (pull, deploy and rollback, restart), only for the service api.
-    # It is the only container with access to docker, which means full control over the NAS: it has no ports and only
+    # Executes the docker operations of the admin api (pull, deploy, restart) for the services api and frontend: the new
+    # container starts next to the old one, the gateway is switched to it when it is healthy (docker compose exec
+    # gateway nginx -t / nginx -s reload) and only then the old one is stopped.
+    # It is the only container with access to docker, which means full control over the host: it has no ports and only
     # runs fixed commands. The variables have defaults on purpose (no ":?"), compose resolves them for every command,
     # also locally where the updater does not run; the updater itself refuses to start when the setup is incomplete.
     image: ghcr.io/cpietsch82/todo-api-updater:${UPDATER_IMAGE_TAG:-set-UPDATER_IMAGE_TAG-in-deploy.env}
-    container_name: todo-updater
+    container_name: ${COMPOSE_PROJECT_NAME}-updater
     env_file:
       # database connection and the other settings of the api (the updater uses the same code base)
       - .env.api
@@ -107,7 +150,7 @@ services:
       # this folder at the SAME absolute path as on the host, so the relative paths of this file (./postgres_data,
       # ./api_logs) still point to the right folders when the updater runs docker compose
       - .:${UPDATER_PROJECT_DIR:-/updater-project-dir-not-set}
-      # the docker login of the NAS (docker login ghcr.io); the images on GHCR are public, it is only needed for private ones
+      # the docker login of the host (docker login ghcr.io); the images on GHCR are public, it is only needed for private ones
       - ${UPDATER_DOCKER_CONFIG:-/root/.docker/config.json}:/root/.docker/config.json:ro
     depends_on:
       postgres:

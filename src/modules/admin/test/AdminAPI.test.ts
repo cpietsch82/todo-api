@@ -121,6 +121,7 @@ describe("AdminAPI", () => {
       expect(response.status).toBe(202);
       expect(response.body).toMatchObject({
         action: "deploy",
+        service: "api",
         status: "queued",
         targetTag: "0.0.3",
         requestedBy: testUser.userId,
@@ -128,6 +129,17 @@ describe("AdminAPI", () => {
       expect(response.body.deploymentId).toMatch(UUID_REGEX);
       expect(response.headers.location).toBe(`/api/admin/deployments/${response.body.deploymentId}`);
       expect(response.body.output).toBeUndefined();
+    });
+
+    it("should queue a deploy of the frontend", async () => {
+      const response = await request(server)
+        .post("/api/admin/deployments/deploy")
+        .set(await loginAs(testUser, ["user", "deployer"]))
+        .send({ tag: "0.1.1", service: "frontend" });
+
+      expect(response.status).toBe(202);
+      expect(response.body).toMatchObject({ action: "deploy", service: "frontend", targetTag: "0.1.1", status: "queued" });
+      expect((await db.select().from(deployments))[0].service).toBe("frontend");
     });
 
     it("should reject an admin without the role deployer and queue nothing", async () => {
@@ -145,7 +157,10 @@ describe("AdminAPI", () => {
       ["a shell command", { tag: "0.0.3 && docker ps" }],
       ["a number", { tag: 3 }],
       ["no tag", {}],
-      ["an additional field", { tag: "0.0.3", service: "postgres" }],
+      ["an unknown field", { tag: "0.0.3", force: true }],
+      ["a service that is not allowed", { tag: "0.0.3", service: "postgres" }],
+      ["the updater as service", { tag: "0.0.3", service: "updater" }],
+      ["a service that is no string", { tag: "0.0.3", service: ["api"] }],
     ])("should answer 400 for %s and queue nothing", async (_name, body) => {
       const response = await request(server)
         .post("/api/admin/deployments/deploy")
@@ -184,7 +199,17 @@ describe("AdminAPI", () => {
         .send({ tag: "0.0.2" });
 
       expect(response.status).toBe(202);
-      expect(response.body).toMatchObject({ action: "pull", targetTag: "0.0.2", status: "queued" });
+      expect(response.body).toMatchObject({ action: "pull", service: "api", targetTag: "0.0.2", status: "queued" });
+    });
+
+    it("should queue a pull of the frontend", async () => {
+      const response = await request(server)
+        .post("/api/admin/deployments/pull")
+        .set(await loginAs(testUser, ["user", "deployer"]))
+        .send({ tag: "0.1.1", service: "frontend" });
+
+      expect(response.status).toBe(202);
+      expect(response.body).toMatchObject({ action: "pull", service: "frontend", targetTag: "0.1.1" });
     });
   });
 
@@ -195,7 +220,50 @@ describe("AdminAPI", () => {
         .set(await loginAs(testUser, ["user", "deployer"]));
 
       expect(response.status).toBe(202);
-      expect(response.body).toMatchObject({ action: "restart", targetTag: null, status: "queued" });
+      expect(response.body).toMatchObject({ action: "restart", service: "api", targetTag: null, status: "queued" });
+    });
+
+    it("should queue a restart of the api with an empty JSON body", async () => {
+      const response = await request(server)
+        .post("/api/admin/deployments/restart")
+        .set(await loginAs(testUser, ["user", "deployer"]))
+        .send({});
+
+      expect(response.status).toBe(202);
+      expect(response.body).toMatchObject({ action: "restart", service: "api" });
+    });
+
+    it("should queue a restart of the frontend", async () => {
+      const response = await request(server)
+        .post("/api/admin/deployments/restart")
+        .set(await loginAs(testUser, ["user", "deployer"]))
+        .send({ service: "frontend" });
+
+      expect(response.status).toBe(202);
+      expect(response.body).toMatchObject({ action: "restart", service: "frontend", targetTag: null });
+    });
+
+    it.each([
+      ["a service that is not allowed", { service: "postgres" }],
+      ["a tag", { tag: "0.0.3" }],
+      ["an unknown field", { force: true }],
+    ])("should answer 400 for %s and queue nothing", async (_name, body) => {
+      const response = await request(server)
+        .post("/api/admin/deployments/restart")
+        .set(await loginAs(testUser, ["user", "deployer"]))
+        .send(body);
+
+      expect(response.status).toBe(400);
+      expect(await db.select().from(deployments)).toHaveLength(0);
+    });
+
+    it("should answer 409 for a restart of the frontend while an operation of the api is queued", async () => {
+      const authHeader = await loginAs(testUser, ["user", "deployer"]);
+      await request(server).post("/api/admin/deployments/deploy").set(authHeader).send({ tag: "0.0.3" });
+
+      const response = await request(server).post("/api/admin/deployments/restart").set(authHeader).send({ service: "frontend" });
+
+      expect(response.status).toBe(409);
     });
   });
 

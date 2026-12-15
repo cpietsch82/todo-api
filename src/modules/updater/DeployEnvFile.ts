@@ -1,58 +1,43 @@
 import fs from "node:fs/promises";
 import { RELEASE_TAG_PATTERN } from "@/modules/admin/DeploymentService";
+import type { ManagedService } from "@/modules/admin/schema/deployment.schema";
 
-export const API_TAG_KEY = "API_IMAGE_TAG";
+/** the variable of deploy.env that holds the image tag of each service the updater manages */
+export const TAG_KEYS: Record<ManagedService, string> = {
+  api: "API_IMAGE_TAG",
+  frontend: "FRONTEND_IMAGE_TAG",
+};
 
-const API_TAG_LINE = new RegExp(`^\\s*${API_TAG_KEY}\\s*=(.*)$`);
+const tagLine = (service: ManagedService) => new RegExp(`^\\s*${TAG_KEYS[service]}\\s*=(.*)$`);
 
 /**
- * The file deploy.env next to docker-compose.yml. It holds the version of the api (API_IMAGE_TAG, written by the
- * updater) and the version of the updater itself (UPDATER_IMAGE_TAG, only changed by hand). Only the api line is
- * ever changed here, every other line is kept as it is.
+ * The file deploy.env next to docker-compose.yml. It holds the versions of the api (API_IMAGE_TAG) and of the
+ * frontend (FRONTEND_IMAGE_TAG), both written by the updater, and the version of the updater itself
+ * (UPDATER_IMAGE_TAG, only changed by hand). Only the tag line of the requested service is ever changed here, every
+ * other line is kept as it is.
  */
 export class DeployEnvFile {
   constructor(readonly path: string) {}
 
-  async readApiTag(): Promise<string | undefined> {
+  async readTag(service: ManagedService): Promise<string | undefined> {
     const content = await this.readContent();
     if (content === undefined) return undefined;
 
     for (const line of content.split("\n")) {
-      const match = API_TAG_LINE.exec(line);
+      const match = tagLine(service).exec(line);
       if (match) return match[1].trim().replace(/^["']|["']$/g, "") || undefined;
     }
     return undefined;
   }
 
-  /** the api line exactly as it is in the file (e.g. API_IMAGE_TAG="latest"), so a rollback can put it back */
-  async readApiLine(): Promise<string | undefined> {
-    const content = await this.readContent();
-    return content?.split("\n").find((line) => API_TAG_LINE.test(line));
-  }
-
-  /** Replaces (or adds) the api tag. Only released versions are written. */
-  async writeApiTag(tag: string): Promise<void> {
+  /** Replaces (or adds) the tag of the service. Only released versions are written. */
+  async writeTag(service: ManagedService, tag: string): Promise<void> {
     if (!RELEASE_TAG_PATTERN.test(tag)) throw new Error(`Refusing to write the invalid tag ${JSON.stringify(tag)}`);
-    await this.replaceApiLine(`${API_TAG_KEY}=${tag}`);
-  }
 
-  /**
-   * Puts back an api line read by readApiLine before, whatever tag it holds (a tag written by hand, e.g. "latest").
-   * Without a line, the api line is removed, as it was missing before.
-   */
-  async restoreApiLine(line: string | undefined): Promise<void> {
-    if (line !== undefined && (line.includes("\n") || line.includes("\r") || !API_TAG_LINE.test(line))) {
-      throw new Error(`Refusing to restore ${JSON.stringify(line)}, it is no single ${API_TAG_KEY} line`);
-    }
-    await this.replaceApiLine(line);
-  }
-
-  private async replaceApiLine(newLine: string | undefined): Promise<void> {
     const lines = (await this.readContent())?.replace(/\n$/, "").split("\n") ?? [];
-    const index = lines.findIndex((line) => API_TAG_LINE.test(line));
-    if (newLine === undefined) {
-      if (index !== -1) lines.splice(index, 1);
-    } else if (index === -1) lines.push(newLine);
+    const newLine = `${TAG_KEYS[service]}=${tag}`;
+    const index = lines.findIndex((line) => tagLine(service).test(line));
+    if (index === -1) lines.push(newLine);
     else lines[index] = newLine;
 
     await this.writeContent(`${lines.join("\n")}\n`);

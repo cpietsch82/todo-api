@@ -6,6 +6,10 @@ import { users } from "@/modules/users/schema/user.schema";
 // creates them. Reading the status or the logs of the containers is no such operation and is not stored here.
 export const deploymentActionEnum = pgEnum("deployment_action", ["pull", "deploy", "restart"]);
 
+// The compose services the updater may change. A fixed allow-list: the updater never touches postgres or itself.
+export const DEPLOYMENT_SERVICES = ["api", "frontend"] as const;
+export const deploymentServiceEnum = pgEnum("deployment_service", DEPLOYMENT_SERVICES);
+
 // queued -> running -> succeeded | failed | rolled_back (a deploy whose new version did not become healthy)
 export const deploymentStatusEnum = pgEnum("deployment_status", ["queued", "running", "succeeded", "failed", "rolled_back"]);
 
@@ -19,8 +23,10 @@ export const deployments = pgTable(
     // strictly increasing, gives a defined order even when two rows have the same created_at
     sequence: bigint("sequence", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
     action: deploymentActionEnum("action").notNull(),
+    // the service the operation is for; the default keeps an older api (which does not know the column) working
+    service: deploymentServiceEnum("service").default("api").notNull(),
     status: deploymentStatusEnum("status").default("queued").notNull(),
-    // image tag of the api for pull and deploy, empty for restart
+    // image tag of the service for pull and deploy, empty for restart
     targetTag: varchar("target_tag", { length: TAG_MAX_LENGTH }),
     // tag that ran before a deploy, set by the updater, used for the rollback
     previousTag: varchar("previous_tag", { length: TAG_MAX_LENGTH }),
@@ -57,3 +63,4 @@ export const deploymentsRelations = relations(deployments, ({ one }) => ({
 export type Deployment = typeof deployments.$inferSelect;
 export type DeploymentAction = (typeof deploymentActionEnum.enumValues)[number];
 export type DeploymentStatus = (typeof deploymentStatusEnum.enumValues)[number];
+export type ManagedService = (typeof deploymentServiceEnum.enumValues)[number];

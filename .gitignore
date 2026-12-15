@@ -15,3 +15,7 @@ postgres_data
 api_logs
 
 docs/
+
+# written by the updater (which container the gateway forwards to), only the folder is kept
+gateway/targets/*.conf
+gateway/targets/*.tmp

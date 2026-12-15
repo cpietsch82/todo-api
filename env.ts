@@ -81,6 +81,8 @@ export const envSchema = z.object({
   UPDATER_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
   // how long a started api container may take to become healthy before the deploy counts as failed
   UPDATER_HEALTH_TIMEOUT_MS: z.coerce.number().int().positive().default(3 * 60 * 1000),
+  // after the gateway was switched to a new container, the old one gets this long to finish its requests before it is stopped
+  UPDATER_DRAIN_MS: z.coerce.number().int().nonnegative().default(3000),
   // maximum runtime of one docker command (a pull can take a while on a slow connection)
   UPDATER_COMMAND_TIMEOUT_MS: z.coerce.number().int().positive().default(10 * 60 * 1000),
   // docker operations (pull, deploy, restart) that may be requested per IP

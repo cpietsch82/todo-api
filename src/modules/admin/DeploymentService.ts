@@ -3,7 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { BaseModule } from "@/modules/core/BaseModule";
 import { HttpError } from "@/utils/HttpError";
 import { isUniqueViolation } from "@/utils/dbErrors";
-import { deployments, type Deployment, type DeploymentAction } from "./schema/deployment.schema";
+import { DEPLOYMENT_SERVICES, deployments, type Deployment, type DeploymentAction, type ManagedService } from "./schema/deployment.schema";
 
 // Only released versions can be pulled or deployed (the tags the release workflow pushes to GHCR, e.g. 0.0.3).
 export const RELEASE_TAG_PATTERN = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
@@ -11,8 +11,12 @@ export const RELEASE_TAG_PATTERN = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 // only the end of the command output is kept, that is where the result and the errors are
 export const MAX_OUTPUT_LENGTH = 20_000;
 
+const INTERRUPTED_MESSAGE = "The updater was stopped while the operation was running, check the state of the containers";
+
 export interface DeploymentRequest {
   action: DeploymentAction;
+  /** the compose service, the api when left out */
+  service?: ManagedService;
   targetTag?: string;
   requestedBy: string;
 }
@@ -42,7 +46,7 @@ export class DeploymentService extends BaseModule {
    * Queues a new operation.
    * @throws HttpError 400 for an invalid tag, 409 while another operation is still queued or running
    */
-  async requestDeployment({ action, targetTag, requestedBy }: DeploymentRequest): Promise<Deployment> {
+  async requestDeployment({ action, service = "api", targetTag, requestedBy }: DeploymentRequest): Promise<Deployment> {
     if (action === "restart") {
       if (targetTag !== undefined) throw HttpError.badRequest("A restart takes no tag");
     } else if (targetTag === undefined || !RELEASE_TAG_PATTERN.test(targetTag)) {
@@ -52,10 +56,10 @@ export class DeploymentService extends BaseModule {
     try {
       const [deployment] = await db
         .insert(deployments)
-        .values({ action, targetTag: action === "restart" ? null : targetTag, requestedBy })
+        .values({ action, service, targetTag: action === "restart" ? null : targetTag, requestedBy })
         .returning();
 
-      this.logger.info({ deploymentId: deployment.deploymentId, action, targetTag, requestedBy }, "Docker operation queued");
+      this.logger.info({ deploymentId: deployment.deploymentId, action, service, targetTag, requestedBy }, "Docker operation queued");
       return deployment;
     } catch (error) {
       // the unique index uq_deployments_one_active, also when two requests come in at the same time
@@ -107,20 +111,25 @@ export class DeploymentService extends BaseModule {
   /**
    * Used by the updater when it starts: an operation that is still "running" was interrupted by a stop or crash of the
    * updater. It is marked as failed, otherwise it would block every new operation forever.
+   * @param notes per service an addition to the error text (e.g. that two containers of the service are running)
    * @returns the number of interrupted operations
    */
-  async failInterruptedDeployments(): Promise<number> {
-    const interrupted = await db
-      .update(deployments)
-      .set({
-        status: "failed",
-        error: "The updater was stopped while the operation was running, check the state of the api container",
-        finishedAt: new Date(),
-      })
-      .where(eq(deployments.status, "running"))
-      .returning({ deploymentId: deployments.deploymentId });
-
-    return interrupted.length;
+  async failInterruptedDeployments(notes: ReadonlyMap<ManagedService, string> = new Map()): Promise<number> {
+    let count = 0;
+    for (const service of DEPLOYMENT_SERVICES) {
+      const note = notes.get(service);
+      const interrupted = await db
+        .update(deployments)
+        .set({
+          status: "failed",
+          error: note ? `${INTERRUPTED_MESSAGE}. ${note}` : INTERRUPTED_MESSAGE,
+          finishedAt: new Date(),
+        })
+        .where(and(eq(deployments.status, "running"), eq(deployments.service, service)))
+        .returning({ deploymentId: deployments.deploymentId });
+      count += interrupted.length;
+    }
+    return count;
   }
 
   /**

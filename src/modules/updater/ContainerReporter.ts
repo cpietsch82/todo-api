@@ -1,11 +1,26 @@
 import { logger } from "@/utils/logger";
 import type { ContainerService } from "@/modules/admin/ContainerService";
 import type { ContainerLogRequest } from "@/modules/admin/schema/container.schema";
-import { mergeLogStreams, isSuccess, type DockerCompose } from "./DockerCompose";
+import { mergeLogStreams, isSuccess, type ComposeContainer, type DockerCompose } from "./DockerCompose";
 
 export interface ContainerReporterConfig {
   statusIntervalMs: number;
   logPollIntervalMs: number;
+}
+
+/**
+ * The status table has one row per service, but while a deploy runs a service has two containers. The newest one
+ * (the highest container number in the name, the new version of the rollout) is reported, with the number of containers.
+ */
+function oneContainerPerService(containers: ComposeContainer[]): { container: ComposeContainer; count: number }[] {
+  const byService = new Map<string, ComposeContainer[]>();
+  for (const container of containers) byService.set(container.Service, [...(byService.get(container.Service) ?? []), container]);
+
+  const containerNumber = (container: ComposeContainer) => Number(/-(\d+)$/.exec(container.Name)?.[1] ?? 0);
+  return [...byService.values()].map((group) => ({
+    container: group.reduce((newest, container) => (containerNumber(container) > containerNumber(newest) ? container : newest)),
+    count: group.length,
+  }));
 }
 
 /**
@@ -28,13 +43,14 @@ export class ContainerReporter {
   async refreshStatus(): Promise<number> {
     const containers = await this.compose.listContainers();
     await this.containerService.replaceStatus(
-      containers.map((container) => ({
+      oneContainerPerService(containers).map(({ container, count }) => ({
         service: container.Service,
         containerName: container.Name,
         image: container.Image,
         state: container.State,
         health: container.Health || null,
-        statusText: container.Status,
+        // during a rollout (or after an interrupted one) a service has two containers
+        statusText: count > 1 ? `${container.Status} (${count} containers)` : container.Status,
         exitCode: Number.isInteger(container.ExitCode) ? container.ExitCode : null,
       })),
     );

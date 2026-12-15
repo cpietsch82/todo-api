@@ -1,4 +1,4 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { APIModule } from "@/modules/core/APIModule";
 import { AdminService } from "./AdminService";
 import { DeploymentService } from "./DeploymentService";
@@ -21,15 +21,17 @@ import {
   containerServiceSchema,
   DeploymentByIdParams,
   deploymentByIdSchema,
+  DeploymentRestartBody,
+  deploymentRestartSchema,
   DeploymentTagBody,
   deploymentTagSchema,
   type ListDeploymentsQuery,
   listDeploymentsQuerySchema,
 } from "./schema/admin.schema";
 import { ContainerService } from "./ContainerService";
-import type { Deployment, DeploymentAction } from "./schema/deployment.schema";
+import type { Deployment, DeploymentAction, ManagedService } from "./schema/deployment.schema";
 
-// the permission that every operation requires, pull/deploy/restart only affect the api container
+// the permission that every operation requires, pull/deploy/restart apply to the services api and frontend alike
 const OPERATION_PERMISSIONS: Record<DeploymentAction, DockerPermission> = {
   pull: "admin:docker:pull",
   deploy: "admin:docker:deploy",
@@ -44,6 +46,7 @@ function toResponse(deployment: Deployment, { withOutput }: { withOutput: boolea
   const response = {
     deploymentId: deployment.deploymentId,
     action: deployment.action,
+    service: deployment.service,
     status: deployment.status,
     targetTag: deployment.targetTag,
     previousTag: deployment.previousTag,
@@ -55,6 +58,12 @@ function toResponse(deployment: Deployment, { withOutput }: { withOutput: boolea
   };
 
   return withOutput ? { ...response, output: deployment.output } : response;
+}
+
+/** a restart has an optional body, without one the validation sees an empty object (= the api) */
+function defaultEmptyBody(req: Request, _res: Response, next: NextFunction) {
+  req.body ??= {};
+  next();
 }
 
 export class AdminAPI extends APIModule {
@@ -135,7 +144,9 @@ export class AdminAPI extends APIModule {
       "/deployments/restart",
       createDockerOperationRateLimiter(),
       requireFreshPermissions(OPERATION_PERMISSIONS.restart),
-      this.requestRestart.bind(this),
+      defaultEmptyBody,
+      validateBody(deploymentRestartSchema),
+      typedHandler(this.requestRestart.bind(this)),
     );
   }
 
@@ -232,24 +243,31 @@ export class AdminAPI extends APIModule {
   }
 
   private async requestPull(req: TypedRequestBody<DeploymentTagBody>, res: Response) {
-    await this.queue(req, res, "pull", req.body.tag);
+    await this.queue(req, res, "pull", req.body.service, req.body.tag);
   }
 
   private async requestDeploy(req: TypedRequestBody<DeploymentTagBody>, res: Response) {
-    await this.queue(req, res, "deploy", req.body.tag);
+    await this.queue(req, res, "deploy", req.body.service, req.body.tag);
   }
 
-  private async requestRestart(req: Request, res: Response) {
-    await this.queue(req, res, "restart", undefined);
+  private async requestRestart(req: TypedRequestBody<DeploymentRestartBody>, res: Response) {
+    await this.queue(req, res, "restart", req.body.service, undefined);
   }
 
   /**
    * Queues the operation and answers 202: it is accepted but not executed yet, its status can be followed
    * under the url of the Location header. 409 while another operation is queued or running (from the service).
    */
-  private async queue(req: Pick<Request, "user">, res: Response, action: DeploymentAction, targetTag: string | undefined) {
+  private async queue(
+    req: Pick<Request, "user">,
+    res: Response,
+    action: DeploymentAction,
+    service: ManagedService,
+    targetTag: string | undefined,
+  ) {
     const deployment = await this.deploymentService.requestDeployment({
       action,
+      service,
       targetTag,
       requestedBy: req.user!.id,
     });
