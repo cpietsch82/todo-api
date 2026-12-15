@@ -1,5 +1,5 @@
 # Additions for local development, used together with docker-compose.yml (see the docker:* npm scripts).
-# Never use this file on the NAS.
+# Never use this file in production.
 services:
   postgres:
     ports:
@@ -15,7 +15,7 @@ services:
       args:
         APP_COMMIT: ${APP_COMMIT:-unknown}
     ports:
-      # only for local development (Vite dev server, Postman), on the NAS the api has no published port
+      # only for local development (Vite dev server, Postman), in production the api has no published port
       - "127.0.0.1:3000:3000"
 
   frontend:
@@ -25,8 +25,14 @@ services:
     image: todo-frontend:${FRONTEND_IMAGE_TAG:-local}
     build: ${FRONTEND_BUILD_CONTEXT:-../todo-frontend}
 
+  gateway:
+    # locally together with the frontend: --profile frontend. It publishes FRONTEND_PORT (default 8090) like in
+    # production, so the app with its api is reachable at http://localhost:8090. Without the frontend there is
+    # nothing to put it in front of.
+    profiles: ["frontend"]
+
   updater:
-    # the updater is meant for the NAS, locally it only starts on demand: --profile updater
+    # the updater is meant for production, locally it only starts on demand: --profile updater
     profiles: ["updater"]
     image: todo-api-updater:${UPDATER_IMAGE_TAG:-local}
     build:

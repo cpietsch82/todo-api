@@ -56,6 +56,27 @@ describe("ContainerReporter", () => {
       ]);
     });
 
+    it("should report one row for a service with two containers during a rollout and the newest one", async () => {
+      const common = { ExitCode: 0, Health: "healthy", State: "running", Service: "api" };
+      docker.containers.push(
+        { ...common, Name: "todo-api-api-1", Image: "ghcr.io/cpietsch82/todo-api:0.0.1", Status: "Up 2 hours (healthy)" },
+        { ...common, Name: "todo-api-api-2", Image: "ghcr.io/cpietsch82/todo-api:0.0.2", Status: "Up 3 seconds (health: starting)", Health: "starting" },
+        { ...common, Name: "todo-api-gateway-1", Image: "nginxinc/nginx-unprivileged:1.30-alpine", Service: "gateway", Status: "Up 2 hours (healthy)" },
+      );
+
+      expect(await reporter.refreshStatus()).toBe(5);
+
+      const { containers } = await containerService.getStatus();
+      expect(containers.map((container) => container.service)).toEqual(["api", "gateway", "postgres", "updater"]);
+      expect(containers[0]).toMatchObject({
+        containerName: "todo-api-api-2",
+        image: "ghcr.io/cpietsch82/todo-api:0.0.2",
+        health: "starting",
+        statusText: "Up 3 seconds (health: starting) (2 containers)",
+      });
+      expect(await containerService.isKnownService("gateway")).toBe(true);
+    });
+
     it("should run docker compose ps for the whole project, also stopped containers", async () => {
       await reporter.refreshStatus();
 

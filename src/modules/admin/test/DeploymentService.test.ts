@@ -48,6 +48,34 @@ describe("DeploymentService", () => {
       });
     });
 
+    it("should queue for the api by default and for the frontend when asked", async () => {
+      const api = await service.requestDeployment({ action: "pull", targetTag: "0.0.3", requestedBy: testUser.userId });
+      await db.update(deployments).set({ status: "succeeded" });
+      const frontend = await service.requestDeployment({
+        action: "deploy",
+        service: "frontend",
+        targetTag: "0.1.1",
+        requestedBy: testUser.userId,
+      });
+
+      expect(api.service).toBe("api");
+      expect(frontend.service).toBe("frontend");
+    });
+
+    it("should give a row that is inserted without the column the service api (an older api version)", async () => {
+      const [row] = await db.insert(deployments).values({ action: "restart" }).returning();
+
+      expect(row.service).toBe("api");
+    });
+
+    it("should keep one queue for both services", async () => {
+      await service.requestDeployment({ action: "restart", service: "api", requestedBy: testUser.userId });
+
+      const error = await errorOf(service.requestDeployment({ action: "restart", service: "frontend", requestedBy: testUser.userId }));
+
+      expect((error as HttpError).status).toBe(409);
+    });
+
     it("should queue a restart without a tag", async () => {
       const deployment = await service.requestDeployment({ action: "restart", requestedBy: testUser.userId });
 

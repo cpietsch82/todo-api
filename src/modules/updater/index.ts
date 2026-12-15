@@ -8,6 +8,7 @@ import { DeploymentService } from "@/modules/admin/DeploymentService";
 import { ProcessCommandRunner } from "./CommandRunner";
 import { COMPOSE_FILE_NAME, DEPLOY_ENV_FILE_NAME, DockerCompose } from "./DockerCompose";
 import { DeployEnvFile } from "./DeployEnvFile";
+import { GATEWAY_TARGETS_DIR, GatewayTargets } from "./GatewayTargets";
 import { Updater } from "./Updater";
 import { DrizzleMigrationLedger } from "./MigrationLedger";
 import { ContainerReporter } from "./ContainerReporter";
@@ -36,11 +37,13 @@ async function main() {
     resolveModule(DeploymentService),
     compose,
     new DeployEnvFile(path.join(projectDir, DEPLOY_ENV_FILE_NAME)),
+    new GatewayTargets(path.join(projectDir, GATEWAY_TARGETS_DIR)),
     {
       pollIntervalMs: env.UPDATER_POLL_INTERVAL_MS,
       healthTimeoutMs: env.UPDATER_HEALTH_TIMEOUT_MS,
       healthCheckIntervalMs: 3000,
       noHealthcheckGraceMs: 15_000,
+      drainMs: env.UPDATER_DRAIN_MS,
     },
     new DrizzleMigrationLedger(),
   );
