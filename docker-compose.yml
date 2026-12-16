@@ -18,6 +18,12 @@ x-logging: &default-logging
 # them run side by side during a deploy (todo-api-1, todo-api-2, ...).
 name: todo
 
+# the network a reverse proxy that runs as a container on the same host can join to reach the gateway directly
+# (see "Reverse proxy in Docker" in the README). Only the gateway is attached to it.
+networks:
+  proxy:
+    name: ${COMPOSE_PROJECT_NAME}-proxy
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -103,8 +109,14 @@ services:
     image: nginxinc/nginx-unprivileged:1.30-alpine
     container_name: ${COMPOSE_PROJECT_NAME}-gateway
     ports:
-      # the port of the entry point of the stack, on which the reverse proxy (or the browser locally) reaches the app
-      - "${FRONTEND_PORT:-8090}:8080"
+      # the port of the entry point of the stack, on which the reverse proxy (or the browser locally) reaches the app.
+      # FRONTEND_BIND is the address the port is bound to (default all interfaces; 127.0.0.1 when a reverse proxy
+      # container reaches the gateway through the proxy network).
+      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-8090}:8080"
+    networks:
+      # default: reaches api and frontend; proxy: reachable for a reverse proxy container (see the top-level networks)
+      - default
+      - proxy
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       # which container serves the api and the frontend: the updater writes api.conf and frontend.conf here and reloads

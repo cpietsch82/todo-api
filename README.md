@@ -296,7 +296,8 @@ The `npm run docker:*` scripts always use both files.
 - Start every command with the env file, e.g. `docker compose --env-file deploy.env up -d`.
 - The `gateway` container is the entry point: it is the only service with a published port (`FRONTEND_PORT` in
   `deploy.env`, default `8090`, the name stayed for compatibility) and the reverse proxy in front of the stack points to
-  it. The frontend container only serves the web app and has no published port.
+  it. `FRONTEND_BIND` sets the address the port is bound to (default `0.0.0.0`, all interfaces). The frontend
+  container only serves the web app and has no published port.
 - The compose project name is fixed (`name: todo`). `postgres`, `gateway`, `updater` and `adminer` have fixed container
   names without a number (`todo-database`, `todo-gateway`, `todo-updater`, `todo-adminer`), `api` and `frontend` do not
   (`todo-api-1`, ...), because two containers of them run side by side during a deploy.
@@ -354,6 +355,34 @@ an answer. It passes the client IP (`X-Forwarded-For`) and the protocol of an ou
 headers of the frontend container (CSP, cache) are passed on unchanged. A change of `gateway/nginx.conf` needs
 `docker compose --env-file deploy.env up -d --force-recreate gateway` (a short interruption). The gateway needs nginx
 1.27.3 or newer (`resolve` in an `upstream`), the image `nginx-unprivileged:1.30` has it.
+
+### Reverse proxy in Docker
+
+The stack creates the network `todo-proxy` (`${COMPOSE_PROJECT_NAME}-proxy`). Only the gateway is attached to it; api,
+frontend, database and updater stay in the internal network of the stack. A reverse proxy that runs as a container on
+the same host can join this network and reach the gateway directly, without the published port:
+
+```yaml
+# compose file of the reverse proxy
+services:
+  proxy:
+    networks:
+      - default
+      - todo-proxy
+
+networks:
+  todo-proxy:
+    external: true
+```
+
+- Forward all paths (`/api` included) to `http://todo-gateway:8080`, the port inside the container, not `FRONTEND_PORT`.
+- Start this stack once before the reverse proxy: a proxy whose external network does not exist yet does not start.
+  After that the network stays, also over restarts of the host. `docker compose down` of this stack keeps it while the
+  proxy is attached (compose reports "Resource is still in use").
+- Set `FRONTEND_BIND=127.0.0.1` in `deploy.env` (then `docker compose --env-file deploy.env up -d gateway`). The port
+  is then only reachable from the host itself, so nobody can bypass the reverse proxy and send a forged
+  `X-Forwarded-For`.
+- `TRUST_PROXY` counts the reverse proxy and the gateway, as with the published port (see [Request Limits](#request-limits)).
 
 ## Error Handling
 
