@@ -1,4 +1,4 @@
-import rateLimit, { type Options, type RateLimitRequestHandler } from "express-rate-limit";
+import { rateLimit, type Options, type RateLimitRequestHandler } from "express-rate-limit";
 import env from "../../env";
 import { logger } from "@/utils/logger";
 import { requestLogContext } from "./httpLogger";
