@@ -54,7 +54,7 @@ export type TodoStatus = (typeof todoStatusEnum.enumValues)[number];
 
 // API Request Schemas
 export const InsertTodoSchema = createInsertSchema(todos, {
-  title: z.string().min(5, "Too short!"),
+  title: z.string().min(2, "Too short!"),
   description: z.string(),
   tags: z.array(z.string()).max(10, "Max of 10 tags are allowed!"),
   status: z.enum(todoStatusEnum.enumValues),
