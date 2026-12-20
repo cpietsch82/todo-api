@@ -75,7 +75,7 @@ describe("TodoAPI", () => {
 
     it("should validate todo input with Zod", async () => {
       const invalidTodo = {
-        title: "ab", // too short (min 3 chars)
+        title: "a", // too short (min 2 chars)
         userId: 1,
       };
       const response = await request(server)

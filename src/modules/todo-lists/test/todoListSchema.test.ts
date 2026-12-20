@@ -158,6 +158,13 @@ describe("todo list schema", () => {
       expect(updateTodoSchema.parse({ updates: { version: 7 } }).updates).not.toHaveProperty("version");
     });
 
+    it("should require a todo title of at least 2 characters", () => {
+      expect(createTodoSchema.safeParse({ todoRecord: { ...VALID_TODO, title: "a" } }).success).toBe(false);
+      expect(createTodoSchema.safeParse({ todoRecord: { ...VALID_TODO, title: "ab" } }).success).toBe(true);
+      expect(updateTodoSchema.safeParse({ updates: { title: "a" } }).success).toBe(false);
+      expect(updateTodoSchema.safeParse({ updates: { title: "ab" } }).success).toBe(true);
+    });
+
     it("should accept a list id when a todo is created and null to take it out of its list", () => {
       const listId = "550e8400-e29b-41d4-a716-446655440000";
 
